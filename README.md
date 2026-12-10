@@ -4,7 +4,7 @@ Web pencarian barang hilang berbasis peta untuk Telkom University. Tugas Besar P
 
 - **Peta Global:** setiap laporan tampil sebagai foto barang di atas peta kampus (Leaflet + OpenStreetMap), mirip peta lokasi foto di Instagram.
 - **Auto-match:** laporan hilang dan laporan temuan dicocokkan otomatis (kategori, jarak, waktu, kemiripan teks). Bila API key Gemini diisi, AI ikut menilai ulang dengan membaca foto, dan notifikasi ditahan sampai penilaian AI selesai.
-- **Klaim aman:** pengklaim menjawab ciri rahasia, penemu mencocokkan dan memutuskan, lalu serah terima diatur lewat chat. Admin memantau dan bisa membatalkan klaim bila ada sengketa.
+- **Klaim dari komunitas:** pengklaim menjawab ciri rahasia, penemu mencocokkan dan memutuskan, lalu serah terima diatur lewat chat. Barang dianggap kembali setelah penemu dan pengklaim sama-sama mengonfirmasi. Penemu bisa membatalkan persetujuan bila serah terima gagal. Admin hanya turun tangan bila ada penyalahgunaan.
 
 Dokumen lengkap ada di folder `docs/`: PRD, tech stack dan gaya kode, roadmap, desain FigCraft (`docs/design`), laporan Tubes (`docs/laporan`), dan manual book untuk pengguna dan admin (`docs/manual`).
 
@@ -28,7 +28,7 @@ Dokumen lengkap ada di folder `docs/`: PRD, tech stack dan gaya kode, roadmap, d
 
 | Peran | Email | Isi demo |
 |---|---|---|
-| Admin | admin@telkomuniversity.ac.id | Memantau klaim, membatalkan bila ada sengketa |
+| Admin | admin@telkomuniversity.ac.id | Memantau klaim, membatalkan bila ada penyalahgunaan |
 | Pengguna | dimas@student.telkomuniversity.ac.id | Kunci motor hilang, sudah ada kandidat temuan yang cocok |
 | Pengguna | rani@student.telkomuniversity.ac.id | Penemu kunci motor, payung, flashdisk |
 | Pengguna | salsa@student.telkomuniversity.ac.id | Penemu headphone (klaim disetujui + chat) |
@@ -61,7 +61,7 @@ Jangan pernah commit `.env`: file ini berisi API key dan sudah ada di `.gitignor
 
 ### Kedaluwarsa otomatis
 
-Laporan Aktif atau Proses Klaim berubah menjadi Kedaluwarsa 30 hari setelah dibuat. Klaim yang masih berjalan dibatalkan dan pengklaimnya diberi tahu. Pelapor bisa memperpanjang satu kali (30 hari lagi) dari halaman detail atau Laporan Saya.
+Laporan Aktif atau Proses Klaim berubah menjadi Kedaluwarsa 30 hari setelah dibuat. Klaim yang masih berjalan dibatalkan, pengklaim dan pelapor diberi tahu. Pelapor bisa memperpanjang satu kali (30 hari lagi) dari halaman detail atau Laporan Saya.
 
 Laporan yang sudah lebih dari 23 hari saat migrasi dijalankan diberi tenggang 7 hari dulu, supaya tidak kedaluwarsa bersamaan.
 

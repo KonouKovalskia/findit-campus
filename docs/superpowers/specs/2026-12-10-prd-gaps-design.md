@@ -38,6 +38,20 @@ kode baru tanpa komentar, `secret_detail` tidak pernah ke publik/JSON/AI, `php a
 
 ## Perubahan PRD yang perlu ditulis kelompok (tidak diubah di docx oleh Claude)
 - F5, F7, L8, Tabel 5: klaim diputuskan penemu, admin memantau dan membatalkan bila sengketa.
+- Arah produk (dosen, 2026-12-10): kerja admin dikurangi, klaim diselesaikan komunitas. Akibatnya:
+  - F6, Tabel 4, Tabel 5, Tabel 13 no. 9: serah terima selesai setelah penemu dan pengklaim sama-sama mengonfirmasi; admin tidak lagi mengonfirmasi.
+  - Tabel 5: penemu sendiri bisa membatalkan persetujuan (Disetujui ke Ditolak, alasan wajib) bila serah terima gagal; admin hanya untuk penyalahgunaan dengan hasil yang sama.
+  - Tabel 5: pengklaim boleh mundur saat klaim Menunggu atau Disetujui (Dibatalkan).
+  - B6: klaim yang otomatis ditolak karena klaim lain disetujui boleh diajukan lagi bila persetujuan itu dibatalkan.
 - F6: koordinasi lewat chat dalam aplikasi, bukan WhatsApp; nomor HP tidak diminta.
 - B5 dan B7: panjang minimal 5 karakter.
-- Tabel 4: status Kedaluwarsa juga berlaku untuk laporan Proses Klaim (klaimnya dibatalkan).
+- Tabel 4: status Kedaluwarsa juga berlaku untuk laporan Proses Klaim (klaimnya dibatalkan); pelapor diberi notifikasi.
+- Tabel 4 dan 5.1: status Diklaim (Proses Klaim) mulai sejak klaim pertama masuk, bukan saat disetujui, dan laporan tetap tampil di peta.
+- F7, B7, Tabel 4: admin menutup laporan tanpa kolom alasan (alasan tetap tertulis otomatis di riwayat status); kolom `alasan_penutupan` tidak dibuat.
+- F10 dan L7: riwayat status tercatat di `status_logs`, tetapi belum ditampilkan di halaman mana pun.
+- Bagian 7.3: tautan `/s/{token}` 32 karakter dipakai untuk berbagi, tetapi kode pendek `/r/{kode}` dan `/reports/{id}` tetap bisa dibuka, karena laporan memang publik.
+- F2 dan B2: foto wajib hanya untuk laporan temuan; format WEBP juga diterima; judul dan deskripsi laporan temuan opsional.
+- F9: poster berukuran A5, dan poster laporan temuan juga memuat judul dan deskripsi.
+- Tabel 8: kolom `hasil_ai` tidak disimpan; isian AI langsung masuk ke form.
+- Tabel 13 no. 2: pesan error "Foto wajib untuk laporan barang temuan."
+- Data pribadi di field kategori (nama di kartu, nomor kartu 4 digit) hanya tampil untuk pelapor dan admin, dan tidak dikirim ke AI.
