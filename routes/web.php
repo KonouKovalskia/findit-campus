@@ -58,6 +58,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/reports/{report}/claims', [ClaimController::class, 'store'])->name('claims.store');
     Route::get('/claims/{claim}', [ClaimController::class, 'show'])->name('claims.show');
     Route::post('/claims/{claim}/cancel', [ClaimController::class, 'cancel'])->name('claims.cancel');
+    Route::post('/claims/{claim}/approve', [ClaimController::class, 'approve'])->name('claims.approve');
+    Route::post('/claims/{claim}/reject', [ClaimController::class, 'reject'])->name('claims.reject');
     Route::post('/claims/{claim}/returned', [ClaimController::class, 'returned'])->name('claims.returned');
 
     // Chat serah terima (AJAX)
@@ -78,8 +80,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::get('/claims', [AdminClaimController::class, 'index'])->name('claims.index');
     Route::get('/ajax/claims', [AdminClaimController::class, 'data'])->name('claims.data');
     Route::get('/claims/{claim}', [AdminClaimController::class, 'show'])->name('claims.show');
-    Route::post('/claims/{claim}/approve', [AdminClaimController::class, 'approve'])->name('claims.approve');
-    Route::post('/claims/{claim}/reject', [AdminClaimController::class, 'reject'])->name('claims.reject');
+    Route::post('/claims/{claim}/cancel', [AdminClaimController::class, 'cancel'])->name('claims.cancel');
 
     Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
     Route::get('/ajax/users', [AdminUserController::class, 'data'])->name('users.data');

@@ -14,7 +14,7 @@ class DashboardController extends Controller
     {
         $stats = [
             'active' => Report::whereIn('status', ['open', 'in_claim'])->count(),
-            'pending' => Claim::where('status', 'pending')->count(),
+            'pending' => Claim::whereIn('status', ['pending', 'approved'])->count(),
             'resolved_month' => Report::where('status', 'resolved')->where('updated_at', '>=', now()->startOfMonth())->count(),
             'users' => User::where('role', 'user')->count(),
         ];
@@ -23,7 +23,7 @@ class DashboardController extends Controller
             ->orderByDesc('reports_count')
             ->get();
 
-        $pendingClaims = Claim::with('report', 'user')->where('status', 'pending')->oldest()->take(6)->get();
+        $pendingClaims = Claim::with('report', 'user')->whereIn('status', ['pending', 'approved'])->oldest()->take(6)->get();
         $latestReports = Report::with('category', 'user')->latest()->take(6)->get();
 
         return view('admin.dashboard', compact('stats', 'byCategory', 'pendingClaims', 'latestReports'));

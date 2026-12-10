@@ -6,7 +6,7 @@
 <div class="row justify-content-center">
     <div class="col-lg-7">
         <h1 class="page-title">Ajukan klaim</h1>
-        <p class="page-sub">Admin akan mencocokkan jawabanmu dengan ciri rahasia yang dicatat penemu.</p>
+        <p class="page-sub">Penemu akan mencocokkan jawabanmu dengan ciri rahasia yang ia catat.</p>
 
         <div class="section-card d-flex gap-3 align-items-center">
             @if ($report->thumb_url)
@@ -52,7 +52,7 @@
                 @enderror
                 <div class="form-text">Laporan hilangmu ikut ditandai Selesai setelah serah terima.</div>
             </div>
-            <div class="secret-note mb-4"><i class="bi bi-info-circle"></i><span>Klaim palsu akan ditolak, dan akun bisa dinonaktifkan. Chat dengan penemu terbuka setelah admin menyetujui klaim.</span></div>
+            <div class="secret-note mb-4"><i class="bi bi-info-circle"></i><span>Klaim palsu akan ditolak, dan akun bisa dinonaktifkan. Chat dengan penemu terbuka setelah penemu menyetujui klaim.</span></div>
             <div class="form-actions">
                 <a href="{{ route('reports.show', $report) }}" class="btn btn-outline-ink">Batal</a>
                 <button class="btn btn-brand px-4">Kirim Klaim</button>

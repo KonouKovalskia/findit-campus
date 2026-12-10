@@ -6,7 +6,7 @@
 @php
     $steps = [
         ['label' => 'Diajukan', 'state' => 'done'],
-        ['label' => 'Diverifikasi', 'state' => match ($claim->status) {
+        ['label' => 'Dicek penemu', 'state' => match ($claim->status) {
             'pending' => 'current', 'rejected', 'cancelled' => 'fail', default => 'done',
         }],
         ['label' => 'Diserahkan', 'state' => match ($claim->status) {
@@ -45,11 +45,11 @@
             </div>
 
             @if ($claim->status === 'pending')
-                <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>Menunggu verifikasi admin. Kamu akan mendapat notifikasi saat klaim diputuskan.</span></div>
+                <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>{{ $isFinder ? 'Cocokkan jawaban di bawah dengan ciri rahasia yang kamu catat, lalu putuskan.' : 'Menunggu penemu mencocokkan jawabanmu. Kamu akan mendapat notifikasi saat klaim diputuskan.' }}</span></div>
             @elseif ($claim->status === 'rejected')
                 <div class="flash flash-error"><i class="bi bi-x-circle-fill"></i><div><strong>Klaim ditolak.</strong> {{ $claim->admin_note }}</div></div>
             @elseif ($claim->status === 'approved')
-                <div class="flash flash-success"><i class="bi bi-check-circle-fill"></i><div><strong>Klaim disetujui admin.</strong> Atur waktu dan tempat serah terima lewat chat di bawah.@if ($claim->admin_note) Catatan admin: {{ $claim->admin_note }}@endif</div></div>
+                <div class="flash flash-success"><i class="bi bi-check-circle-fill"></i><div><strong>Klaim disetujui penemu.</strong> Atur waktu dan tempat serah terima lewat chat di bawah.@if ($claim->admin_note) Catatan: {{ $claim->admin_note }}@endif</div></div>
             @elseif ($claim->status === 'returned')
                 <div class="flash flash-success"><i class="bi bi-bag-check-fill"></i><div><strong>Barang sudah diserahkan</strong> {{ $claim->returned_at?->diffForHumans() }}. Terima kasih sudah memakai FindIt Campus.</div></div>
             @elseif ($claim->status === 'cancelled')
@@ -57,6 +57,12 @@
             @endif
 
             <div class="row g-3 mt-1">
+                @if ($isFinder || Auth::user()->isAdmin())
+                    <div class="col-12">
+                        <div class="small-caption fw-bold"><i class="bi bi-shield-lock me-1"></i>Ciri rahasia yang {{ $isFinder ? 'kamu' : 'penemu' }} tulis</div>
+                        <p class="mb-0">{{ $claim->report->secret_detail }}</p>
+                    </div>
+                @endif
                 <div class="col-md-6">
                     <div class="small-caption fw-bold">Jawaban ciri khusus</div>
                     <p class="mb-0">{{ $claim->secret_answer }}</p>
@@ -66,6 +72,30 @@
                     <p class="mb-0">{{ $claim->proof }}</p>
                 </div>
             </div>
+
+            @if ($isFinder && $claim->status === 'pending')
+                <div class="row g-3 mt-1">
+                    <div class="col-md-6">
+                        <form method="POST" action="{{ route('claims.approve', $claim) }}" data-confirm="Setujui klaim ini? Klaim lain yang menunggu untuk barang ini akan otomatis ditolak.">
+                            @csrf
+                            <label for="approve-note" class="form-label">Catatan (opsional)</label>
+                            <input type="text" name="note" id="approve-note" class="form-control mb-2" maxlength="255" placeholder="Contoh: jawaban sesuai">
+                            <button class="btn btn-found w-100"><i class="bi bi-check-lg me-1"></i>Setujui, buka chat</button>
+                        </form>
+                    </div>
+                    <div class="col-md-6">
+                        <form method="POST" action="{{ route('claims.reject', $claim) }}">
+                            @csrf
+                            <label for="reject-note" class="form-label required">Alasan penolakan</label>
+                            <input type="text" name="note" id="reject-note" class="form-control mb-2 @error('note') is-invalid @enderror" maxlength="255" value="{{ old('note') }}" placeholder="Contoh: ciri yang disebut tidak sesuai">
+                            @error('note')
+                                <div class="invalid-feedback mb-2">{{ $message }}</div>
+                            @enderror
+                            <button class="btn btn-outline-danger w-100"><i class="bi bi-x-lg me-1"></i>Tolak</button>
+                        </form>
+                    </div>
+                </div>
+            @endif
 
             <div class="d-flex flex-wrap gap-2 mt-3">
                 @if ($isClaimant && $claim->status === 'pending')

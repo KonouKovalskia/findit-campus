@@ -14,10 +14,10 @@ class ClaimFlow
 {
     public function __construct(private MatchService $matcher) {}
 
-    public function approve(Claim $claim, User $admin, ?string $note = null): void
+    public function approve(Claim $claim, User $decider, ?string $note = null): void
     {
         // Dikunci dalam transaksi supaya dua admin yang menyetujui bersamaan tidak menghasilkan dua klaim disetujui
-        DB::transaction(function () use ($claim, $admin, $note) {
+        DB::transaction(function () use ($claim, $decider, $note) {
             $report = Report::whereKey($claim->report_id)->lockForUpdate()->first();
             $claim->refresh();
 
@@ -31,7 +31,7 @@ class ClaimFlow
             $claim->update([
                 'status' => 'approved',
                 'admin_note' => $note,
-                'reviewed_by' => $admin->id,
+                'reviewed_by' => $decider->id,
                 'reviewed_at' => now(),
             ]);
         });
@@ -45,8 +45,8 @@ class ClaimFlow
         foreach ($others as $other) {
             $other->update([
                 'status' => 'rejected',
-                'admin_note' => 'Barang ini sudah diverifikasi milik pengklaim lain.',
-                'reviewed_by' => $admin->id,
+                'admin_note' => 'Barang ini sudah disetujui penemu untuk pengklaim lain.',
+                'reviewed_by' => $decider->id,
                 'reviewed_at' => now(),
             ]);
             Alert::send($other->user_id, 'claim_update', 'Klaim kamu ditolak', $claim->report->title, route('claims.show', $other));
@@ -55,15 +55,14 @@ class ClaimFlow
         $claim->report->update(['status' => 'in_claim']);
 
         Alert::send($claim->user_id, 'claim_update', 'Klaim kamu disetujui', 'Atur serah terima "'.$claim->report->title.'" lewat chat.', route('claims.show', $claim));
-        Alert::send($claim->report->user_id, 'claim_update', 'Klaim atas barang temuanmu disetujui admin', 'Silakan atur serah terima lewat chat.', route('claims.show', $claim));
     }
 
-    public function reject(Claim $claim, User $admin, string $note): void
+    public function reject(Claim $claim, User $decider, string $note): void
     {
         $claim->update([
             'status' => 'rejected',
             'admin_note' => $note,
-            'reviewed_by' => $admin->id,
+            'reviewed_by' => $decider->id,
             'reviewed_at' => now(),
         ]);
 

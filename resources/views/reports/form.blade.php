@@ -162,7 +162,7 @@
                     <label for="secret_detail" class="form-label required"><i class="bi bi-shield-lock me-1"></i>Ciri rahasia</label>
                     <input type="text" name="secret_detail" id="secret_detail" maxlength="255" class="form-control @error('secret_detail') is-invalid @enderror"
                            value="{{ old('secret_detail', $method === 'PUT' ? $report->secret_detail : '') }}" placeholder="Contoh: ada stiker inisial S.N. di bagian bawah">
-                    <div class="form-text">Hanya admin yang melihat. Dipakai untuk memverifikasi klaim. Jangan tulis ciri ini di deskripsi.</div>
+                    <div class="form-text">Hanya kamu dan admin yang melihat. Dipakai untuk mencocokkan jawaban pengklaim. Jangan tulis ciri ini di deskripsi.</div>
                     @error('secret_detail')
                         <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror

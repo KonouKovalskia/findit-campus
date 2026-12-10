@@ -72,7 +72,7 @@
                     @if ($myClaim && $myClaim->isActive())
                         <a href="{{ route('claims.show', $myClaim) }}" class="btn btn-ink">Lihat klaim saya ({{ $myClaim->status_label }})</a>
                     @elseif ($hasApprovedClaim)
-                        <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>Barang ini sedang dalam proses serah terima dengan pengklaim yang sudah diverifikasi admin.</span></div>
+                        <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>Barang ini sedang dalam proses serah terima dengan pengklaim yang sudah disetujui penemu.</span></div>
                     @elseif ($myClaim && $myClaim->status === 'rejected')
                         <div class="secret-note"><i class="bi bi-x-circle"></i><span>Klaim kamu untuk barang ini sudah ditolak. Hubungi admin bila ada kekeliruan.</span></div>
                     @else
@@ -87,7 +87,7 @@
             </div>
 
             @if ($report->isFound())
-                <div class="secret-note mt-3"><i class="bi bi-shield-lock"></i><span>Ciri rahasia barang ini hanya diketahui penemu dan admin, dan dipakai untuk memverifikasi klaim.</span></div>
+                <div class="secret-note mt-3"><i class="bi bi-shield-lock"></i><span>Ciri rahasia barang ini hanya diketahui penemu dan admin, dan dipakai untuk mencocokkan jawaban pengklaim.</span></div>
             @endif
 
             @if ($isOwner && $report->isOpen())

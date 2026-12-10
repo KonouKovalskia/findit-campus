@@ -71,11 +71,10 @@ class ClaimController extends Controller
                 ->update(['status' => 'claimed']);
         }
 
-        Alert::send($report->user_id, 'claim_new', 'Ada klaim untuk barang temuanmu', $report->title, route('claims.show', $claim));
-        Alert::sendToAdmins('claim_new', 'Klaim baru menunggu verifikasi', $report->title, route('admin.claims.show', $claim));
+        Alert::send($report->user_id, 'claim_new', 'Ada klaim, cocokkan jawabannya', $report->title, route('claims.show', $claim));
 
         return redirect()->route('claims.show', $claim)
-            ->with('success', 'Klaim terkirim. Admin akan mencocokkan jawabanmu dengan ciri rahasia dari penemu.');
+            ->with('success', 'Klaim terkirim. Penemu akan mencocokkan jawabanmu dengan ciri rahasia yang ia catat.');
     }
 
     public function show(Claim $claim)
@@ -97,6 +96,35 @@ class ClaimController extends Controller
         $this->flow->cancel($claim);
 
         return back()->with('success', 'Klaim dibatalkan.');
+    }
+
+    public function approve(Request $request, Claim $claim)
+    {
+        $this->authorizeFinder($claim);
+        $validated = $request->validate(['note' => 'nullable|string|max:255']);
+
+        $this->flow->approve($claim, Auth::user(), $validated['note'] ?? null);
+
+        return redirect()->route('claims.show', $claim)->with('success', 'Klaim disetujui. Chat serah terima sudah terbuka.');
+    }
+
+    public function reject(Request $request, Claim $claim)
+    {
+        $this->authorizeFinder($claim);
+        $validated = $request->validate(['note' => 'required|string|min:5|max:255'], [
+            'note.required' => 'Alasan penolakan wajib diisi.',
+            'note.min' => 'Alasan penolakan minimal 5 karakter.',
+        ]);
+
+        $this->flow->reject($claim, Auth::user(), $validated['note']);
+
+        return redirect()->route('claims.show', $claim)->with('success', 'Klaim ditolak dan pengklaim sudah diberi tahu.');
+    }
+
+    private function authorizeFinder(Claim $claim): void
+    {
+        abort_unless($claim->report->user_id === Auth::id(), 403, 'Hanya penemu barang yang bisa memutuskan klaim ini.');
+        abort_unless($claim->status === 'pending', 403, 'Klaim ini sudah diputuskan.');
     }
 
     // Penemu atau admin mengonfirmasi barang sudah diserahkan
@@ -141,7 +169,7 @@ class ClaimController extends Controller
 
         $pending = Claim::where('user_id', $user->id)->where('status', 'pending')->count();
         if ($pending >= config('findit.claims.max_pending_per_user')) {
-            return redirect()->route('claims.index')->with('error', 'Kamu sudah punya 3 klaim yang menunggu verifikasi. Tunggu hasilnya dulu.');
+            return redirect()->route('claims.index')->with('error', 'Kamu sudah punya 3 klaim yang menunggu keputusan penemu. Tunggu hasilnya dulu.');
         }
 
         return null;
