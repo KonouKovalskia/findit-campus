@@ -37,6 +37,8 @@ class Report extends Model
     // Ciri rahasia tidak boleh ikut terkirim saat model diubah ke JSON
     protected $hidden = ['secret_detail'];
 
+    public ?string $statusReason = null;
+
     protected function casts(): array
     {
         return [
@@ -50,6 +52,7 @@ class Report extends Model
 
     protected static function booted(): void
     {
+        static::saved(fn (Report $report) => StatusLog::track($report, 'report'));
         static::creating(function (Report $report) {
             if (empty($report->share_code)) {
                 do {

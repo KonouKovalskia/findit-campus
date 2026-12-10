@@ -6,6 +6,7 @@ use App\Models\Alert;
 use App\Models\Claim;
 use App\Models\Report;
 use App\Models\ReportMatch;
+use App\Models\StatusLog;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -67,6 +68,7 @@ class ClaimFlow
         ]);
         abort_if($changed === 0, 409, 'Klaim ini sudah diputuskan.');
         $claim->refresh();
+        StatusLog::record('claim', $claim->id, 'pending', 'rejected', $decider->id, $note);
 
         $this->syncReportStatus($claim->report);
         // Barang ini terbukti bukan milik pengklaim, jadi kandidatnya tidak ditampilkan lagi
@@ -120,6 +122,7 @@ class ClaimFlow
         $claims = $report->claims()->whereIn('status', ['pending', 'approved'])->get();
 
         foreach ($claims as $claim) {
+            $claim->statusReason = $note;
             $claim->update(['status' => 'cancelled', 'admin_note' => $note]);
             Alert::send($claim->user_id, 'claim_update', 'Klaim kamu dibatalkan', $note.' ('.$report->title.')', route('claims.show', $claim));
         }

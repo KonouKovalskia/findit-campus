@@ -23,6 +23,13 @@ class Claim extends Model
         'admin_note', 'reviewed_by', 'reviewed_at', 'returned_at',
     ];
 
+    public ?string $statusReason = null;
+
+    protected static function booted(): void
+    {
+        static::saved(fn (Claim $claim) => StatusLog::track($claim, 'claim'));
+    }
+
     protected function casts(): array
     {
         return [

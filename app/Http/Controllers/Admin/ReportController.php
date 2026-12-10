@@ -65,6 +65,7 @@ class ReportController extends Controller
     {
         abort_unless($report->isOpen(), 403, 'Laporan ini sudah tidak aktif.');
 
+        $report->statusReason = 'Laporan ditutup admin.';
         $report->update(['status' => 'closed']);
         $flow->cancelForClosedReport($report, 'Laporan ditutup admin.');
         $matcher->removeSuggestions($report);

@@ -184,6 +184,7 @@ class ReportController extends Controller
             return back()->with('error', 'Ada klaim yang sudah disetujui. Konfirmasi serah terima di halaman klaim, atau hubungi admin.');
         }
 
+        $report->statusReason = 'Laporan ditutup oleh pelapor.';
         $report->update(['status' => 'closed']);
         app(ClaimFlow::class)->cancelForClosedReport($report, 'Laporan ditutup oleh pelapor.');
         $this->matcher->removeSuggestions($report);
