@@ -24,7 +24,7 @@ class Report extends Model
 
     protected $fillable = [
         'user_id', 'category_id', 'campus_location_id', 'type', 'title', 'description',
-        'color', 'brand', 'secret_detail', 'event_at', 'location_note', 'lat', 'lng',
+        'color', 'brand', 'details', 'secret_detail', 'event_at', 'location_note', 'lat', 'lng',
         'photo', 'photo_thumb', 'status', 'is_hidden',
     ];
 
@@ -41,6 +41,7 @@ class Report extends Model
     {
         return [
             'event_at' => 'datetime',
+            'details' => 'array',
             'lat' => 'float',
             'lng' => 'float',
             'is_hidden' => 'boolean',

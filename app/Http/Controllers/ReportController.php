@@ -140,7 +140,7 @@ class ReportController extends Controller
         }
 
         $report->fill($validated);
-        $keyChanged = $report->isDirty(['title', 'description', 'category_id', 'lat', 'lng', 'event_at', 'color', 'brand', 'photo']);
+        $keyChanged = $report->isDirty(['title', 'description', 'category_id', 'lat', 'lng', 'event_at', 'color', 'brand', 'details', 'photo']);
         $typeChanged = $report->isDirty('type');
         $report->save();
 
@@ -233,6 +233,8 @@ class ReportController extends Controller
             'description' => 'required|string|min:20|max:2000',
             'color' => 'nullable|string|max:30',
             'brand' => 'nullable|string|max:40',
+            'details' => 'nullable|array',
+            'details.*' => 'nullable|string|max:60',
             'event_at' => 'required|date|before_or_equal:now|after_or_equal:'.now()->subDays(config('findit.reports.max_age_days'))->toDateString(),
             'location_note' => 'nullable|string|max:120',
             'lat' => 'required|numeric|between:-90,90',
@@ -258,9 +260,18 @@ class ReportController extends Controller
         if ($validated['type'] === 'lost') {
             $validated['secret_detail'] = null;
         }
+        $validated['details'] = $this->onlyKnownDetails($validated['details'] ?? [], Category::find($validated['category_id'])?->slug);
         unset($validated['photo']);
 
         return $validated;
+    }
+
+    private function onlyKnownDetails(array $details, ?string $slug): ?array
+    {
+        $known = array_keys(config('findit.category_fields.'.$slug, []));
+        $kept = array_filter(array_intersect_key($details, array_flip($known)), fn ($v) => filled($v));
+
+        return $kept ?: null;
     }
 
     // Foto yang lolos validasi tapi rusak saat diproses GD dikembalikan sebagai pesan validasi, bukan error 500

@@ -23,6 +23,14 @@ return [
         'photo_max_kb' => 4096,
     ],
 
+    'category_fields' => [
+        'kartu-dokumen' => ['owner_name' => 'Nama di kartu', 'id_number' => 'NIM atau nomor (4 digit terakhir saja)'],
+        'elektronik' => ['model' => 'Tipe atau model'],
+        'kunci' => ['key_type' => 'Jenis kunci (motor, mobil, loker, rumah)'],
+        'dompet' => ['contents_hint' => 'Isi yang terlihat'],
+        'tas' => ['contents_hint' => 'Isi yang terlihat'],
+    ],
+
     'claims' => [
         'max_pending_per_user' => 3,
     ],

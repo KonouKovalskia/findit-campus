@@ -57,7 +57,7 @@
                         <select name="category_id" id="category_id" class="form-select @error('category_id') is-invalid @enderror">
                             <option value="">Pilih kategori</option>
                             @foreach ($categories as $category)
-                                <option value="{{ $category->id }}" @selected(old('category_id', $report->category_id) == $category->id)>{{ $category->name }}</option>
+                                <option value="{{ $category->id }}" data-slug="{{ $category->slug }}" @selected(old('category_id', $report->category_id) == $category->id)>{{ $category->name }}</option>
                             @endforeach
                         </select>
                         @error('category_id')
@@ -71,7 +71,7 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>
-                    <div class="col-6 col-md-3">
+                    <div class="col-6 col-md-3" id="brand-field">
                         <label for="brand" class="form-label">Merek</label>
                         <input type="text" name="brand" id="brand" class="form-control @error('brand') is-invalid @enderror" value="{{ old('brand', $report->brand) }}" placeholder="Opsional">
                         @error('brand')
@@ -79,6 +79,16 @@
                         @enderror
                     </div>
                 </div>
+                @foreach (config('findit.category_fields') as $slug => $fields)
+                    <div class="row g-3 mb-3 category-fields d-none" data-slug="{{ $slug }}">
+                        @foreach ($fields as $key => $label)
+                            <div class="col-md-6">
+                                <label for="details-{{ $slug }}-{{ $key }}" class="form-label">{{ $label }}</label>
+                                <input type="text" name="details[{{ $key }}]" id="details-{{ $slug }}-{{ $key }}" maxlength="60" class="form-control" value="{{ old('details.'.$key, $report->details[$key] ?? '') }}" disabled>
+                            </div>
+                        @endforeach
+                    </div>
+                @endforeach
                 <div class="mb-3">
                     <label for="description" class="form-label required">Deskripsi</label>
                     <textarea name="description" id="description" rows="4" class="form-control @error('description') is-invalid @enderror"

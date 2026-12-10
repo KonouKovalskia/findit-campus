@@ -188,4 +188,28 @@ class ReportTest extends TestCase
             ->put("/reports/{$report->id}", $this->payload())
             ->assertForbidden();
     }
+
+    public function test_details_kategori_tersimpan(): void
+    {
+        $elektronik = Category::create(['name' => 'Elektronik', 'slug' => 'elektronik', 'icon' => 'phone']);
+
+        $this->actingAs(User::factory()->create())->post('/reports', $this->payload([
+            'category_id' => $elektronik->id,
+            'details' => ['model' => 'Redmi Note 13'],
+        ]));
+
+        $this->assertSame(['model' => 'Redmi Note 13'], Report::first()->details);
+    }
+
+    public function test_details_key_asing_dibuang(): void
+    {
+        $elektronik = Category::create(['name' => 'Elektronik', 'slug' => 'elektronik', 'icon' => 'phone']);
+
+        $this->actingAs(User::factory()->create())->post('/reports', $this->payload([
+            'category_id' => $elektronik->id,
+            'details' => ['secret_detail' => 'x', 'model' => 'A'],
+        ]));
+
+        $this->assertSame(['model' => 'A'], Report::first()->details);
+    }
 }
