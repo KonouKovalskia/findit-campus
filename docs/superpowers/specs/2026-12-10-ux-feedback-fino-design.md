@@ -116,7 +116,7 @@ Dijalankan lokal dengan data demo, dibaca lewat HTTP (browser tidak tersambung).
 
 Usulan tambahan (disetujui pengguna 2026-12-10; temuan lain yang sejenis boleh ikut, dicatat di PR): E1 kalimat sambutan + dua tombol "Saya kehilangan" /
 "Saya menemukan" untuk tamu; E2 "Skor aturan 80" jadi label "Sangat mirip / Mirip / Mungkin";
-E3 Tutup laporan dan Hapus dipindah ke menu "Lainnya"; E4 hapus filter jenis yang dobel.
+E3 dan E4 dibatalkan setelah membaca kode: Tutup/Hapus sudah berupa tautan kecil, dan dua set filter adalah versi desktop dan HP yang tidak tampil bersamaan (uji lewat HTTP tidak melihat layout).
 
 ## Tes
 - Perbarui `ClaimFlowTest` (approve oleh penemu, bukan admin; non-penemu 403; admin tidak bisa approve).
