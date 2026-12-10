@@ -18,6 +18,7 @@ return new class extends Migration
     {
         Schema::table('reports', function (Blueprint $table) {
             $table->dropColumn('details');
+            $table->text('description')->nullable(false)->change();
         });
     }
 };

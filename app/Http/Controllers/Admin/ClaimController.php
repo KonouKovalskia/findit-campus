@@ -55,6 +55,7 @@ class ClaimController extends Controller
     public function cancel(Request $request, Claim $claim)
     {
         abort_unless(in_array($claim->status, ['pending', 'approved']), 403, 'Klaim ini sudah selesai.');
+        abort_if(in_array(Auth::id(), [$claim->user_id, $claim->report->user_id]), 403, 'Klaim ini melibatkan akunmu, minta admin lain untuk membatalkan.');
         $validated = $request->validate(['note' => 'required|string|min:5|max:255'], [
             'note.required' => 'Alasan pembatalan wajib diisi.',
         ]);

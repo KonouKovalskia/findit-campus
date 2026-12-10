@@ -365,4 +365,13 @@ class ClaimFlowTest extends TestCase
         $this->get("/reports/{$report->id}")->assertSee('Budi')->assertDontSee('0042');
         $this->actingAs($this->finder)->get("/reports/{$report->id}")->assertSee('0042');
     }
+
+    public function test_admin_tidak_bisa_membatalkan_klaim_yang_melibatkan_akunnya(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->admin->id]));
+
+        $this->actingAs($this->admin)->post("/admin/claims/{$claim->id}/cancel", ['note' => 'Batal sendiri saja'])->assertForbidden();
+
+        $this->assertSame('pending', $claim->fresh()->status);
+    }
 }

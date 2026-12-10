@@ -266,14 +266,23 @@ class ReportController extends Controller
         if ($validated['type'] === 'lost') {
             $validated['secret_detail'] = null;
         }
+        if ($report && ($validated['title'] ?? null) === $this->autoTitle($report->category_id, $report->campus_location_id)) {
+            $validated['title'] = null;
+        }
         if (blank($validated['title'] ?? null)) {
-            $place = CampusLocation::find($validated['campus_location_id'] ?? null)?->name ?? 'kampus';
-            $validated['title'] = Category::find($validated['category_id'])->name.' ditemukan di '.$place;
+            $validated['title'] = $this->autoTitle($validated['category_id'], $validated['campus_location_id'] ?? null);
         }
         $validated['details'] = $this->onlyKnownDetails($validated['details'] ?? [], Category::find($validated['category_id'])?->slug);
         unset($validated['photo']);
 
         return $validated;
+    }
+
+    private function autoTitle(?int $categoryId, ?int $locationId): string
+    {
+        $place = CampusLocation::find($locationId)?->name ?? 'kampus';
+
+        return Category::find($categoryId)?->name.' ditemukan di '.$place;
     }
 
     private function newCaptcha(): array

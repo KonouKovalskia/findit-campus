@@ -315,4 +315,27 @@ class ReportTest extends TestCase
         $this->assertSame('Mirip', (new ReportMatch(['score' => 65]))->strength_label);
         $this->assertSame('Mungkin', (new ReportMatch(['score' => 40]))->strength_label);
     }
+
+    public function test_judul_otomatis_ikut_berubah_saat_diedit(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('/reports', $this->foundShort());
+        $report = Report::first();
+        $dompet = Category::create(['name' => 'Dompet', 'slug' => 'dompet', 'icon' => 'wallet2']);
+
+        $this->actingAs($user)->put("/reports/{$report->id}", $this->foundShort(['title' => $report->title, 'category_id' => $dompet->id, 'photo' => null]));
+
+        $this->assertSame('Dompet ditemukan di kampus', $report->fresh()->title);
+    }
+
+    public function test_judul_buatan_pengguna_tidak_ditimpa_saat_diedit(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('/reports', $this->foundShort(['title' => 'Kunci motor Beat']));
+        $report = Report::first();
+
+        $this->actingAs($user)->put("/reports/{$report->id}", $this->foundShort(['title' => 'Kunci motor Beat', 'photo' => null]));
+
+        $this->assertSame('Kunci motor Beat', $report->fresh()->title);
+    }
 }
