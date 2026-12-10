@@ -295,4 +295,24 @@ class ReportTest extends TestCase
             ->post('/reports', $this->foundShort(['description' => 'pendek']))
             ->assertSessionHasErrors('description');
     }
+
+    public function test_tamu_melihat_sambutan(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('Kehilangan atau menemukan barang di kampus?')
+            ->assertSee('/reports/create?type=lost', false)
+            ->assertSee('/reports/create?type=found', false);
+    }
+
+    public function test_pengguna_login_tidak_melihat_sambutan(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/')->assertDontSee('Kehilangan atau menemukan barang di kampus?');
+    }
+
+    public function test_label_kemiripan(): void
+    {
+        $this->assertSame('Sangat mirip', (new ReportMatch(['score' => 80]))->strength_label);
+        $this->assertSame('Mirip', (new ReportMatch(['score' => 65]))->strength_label);
+        $this->assertSame('Mungkin', (new ReportMatch(['score' => 40]))->strength_label);
+    }
 }

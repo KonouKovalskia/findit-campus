@@ -440,3 +440,4 @@ div.dt-container .pagination .active > .page-link { background: var(--ink); bord
 
 .category-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .item-details > summary { cursor: pointer; color: var(--ink); }
+.guest-welcome { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .75rem; box-shadow: 0 1px 4px rgba(27, 31, 36, .12); }

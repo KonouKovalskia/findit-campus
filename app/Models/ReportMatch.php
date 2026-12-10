@@ -39,6 +39,15 @@ class ReportMatch extends Model
         return $this->belongsTo(Report::class, 'found_report_id');
     }
 
+    public function getStrengthLabelAttribute(): string
+    {
+        return match (true) {
+            $this->score >= 80 => 'Sangat mirip',
+            $this->score >= 60 => 'Mirip',
+            default => 'Mungkin',
+        };
+    }
+
     public function getSourceLabelAttribute(): string
     {
         return $this->ai_score !== null ? 'Dinilai AI' : 'Skor aturan';
