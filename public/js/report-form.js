@@ -7,6 +7,9 @@ $(document).ready(function () {
         const type = $('input[name="type"]:checked').val() || 'lost';
         const found = type === 'found';
         $('.secret-section').toggle(found);
+        $('#item-details-summary').toggle(found);
+        $('.lost-required').toggleClass('required', !found);
+        if (!found) $('#item-details').attr('open', true);
         $('#photo-hint').text(found ? '(wajib untuk barang temuan)' : '(opsional, tapi sangat membantu)');
         const label = $('label[for="event_at"]');
         label.text(label.data(found ? 'label-found' : 'label-lost'));

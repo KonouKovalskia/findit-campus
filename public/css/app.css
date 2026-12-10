@@ -437,3 +437,6 @@ div.dt-container .pagination .active > .page-link { background: var(--ink); bord
 
 /* Tombol di dalam popup Leaflet tidak ikut warna link bawaan Leaflet */
 .leaflet-container a.btn-ink, .leaflet-container a.btn-ink:hover { color: #fff; }
+
+.category-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.item-details > summary { cursor: pointer; color: var(--ink); }

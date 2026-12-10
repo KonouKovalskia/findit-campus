@@ -47,7 +47,9 @@
                 @endforeach
             </div>
 
-            <p class="mb-3" style="white-space: pre-line">{{ $report->description }}</p>
+            @if ($report->description)
+                <p class="mb-3" style="white-space: pre-line">{{ $report->description }}</p>
+            @endif
 
             <div class="d-flex align-items-center gap-2 mb-3">
                 <span class="avatar avatar-sm">{{ $report->user->initials }}</span>

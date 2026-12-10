@@ -44,40 +44,16 @@
             <div class="section-card">
                 <div class="section-title">Data barang</div>
                 <div class="mb-3">
-                    <label for="title" class="form-label required">Judul</label>
-                    <input type="text" name="title" id="title" maxlength="80" class="form-control @error('title') is-invalid @enderror"
-                           value="{{ old('title', $report->title) }}" placeholder="Contoh: Dompet kulit coklat">
-                    @error('title')
-                        <div class="invalid-feedback">{{ $message }}</div>
+                    <span class="form-label required d-block">Kategori</span>
+                    <div class="category-chips" role="radiogroup" aria-label="Kategori">
+                        @foreach ($categories as $category)
+                            <input type="radio" class="chip-input" name="category_id" id="cat-{{ $category->id }}" value="{{ $category->id }}" data-slug="{{ $category->slug }}" @checked(old('category_id', $report->category_id) == $category->id)>
+                            <label class="chip" for="cat-{{ $category->id }}"><i class="bi bi-{{ $category->icon }}"></i>{{ $category->name }}</label>
+                        @endforeach
+                    </div>
+                    @error('category_id')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
-                </div>
-                <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                        <label for="category_id" class="form-label required">Kategori</label>
-                        <select name="category_id" id="category_id" class="form-select @error('category_id') is-invalid @enderror">
-                            <option value="">Pilih kategori</option>
-                            @foreach ($categories as $category)
-                                <option value="{{ $category->id }}" data-slug="{{ $category->slug }}" @selected(old('category_id', $report->category_id) == $category->id)>{{ $category->name }}</option>
-                            @endforeach
-                        </select>
-                        @error('category_id')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label for="color" class="form-label">Warna</label>
-                        <input type="text" name="color" id="color" class="form-control @error('color') is-invalid @enderror" value="{{ old('color', $report->color) }}" placeholder="Coklat">
-                        @error('color')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-                    <div class="col-6 col-md-3" id="brand-field">
-                        <label for="brand" class="form-label">Merek</label>
-                        <input type="text" name="brand" id="brand" class="form-control @error('brand') is-invalid @enderror" value="{{ old('brand', $report->brand) }}" placeholder="Opsional">
-                        @error('brand')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
                 </div>
                 @foreach (config('findit.category_fields') as $slug => $fields)
                     <div class="row g-3 mb-3 category-fields d-none" data-slug="{{ $slug }}">
@@ -89,8 +65,34 @@
                         @endforeach
                     </div>
                 @endforeach
+                <details class="item-details mb-3" id="item-details" @if ($type !== 'found' || $errors->hasAny(['title', 'description', 'color', 'brand']) || old('title', $report->title)) open @endif>
+                    <summary class="fw-bold mb-2" id="item-details-summary">Tambah detail (opsional)</summary>
                 <div class="mb-3">
-                    <label for="description" class="form-label required">Deskripsi</label>
+                    <label for="title" class="form-label required lost-required">Judul</label>
+                    <input type="text" name="title" id="title" maxlength="80" class="form-control @error('title') is-invalid @enderror"
+                           value="{{ old('title', $report->title) }}" placeholder="Contoh: Dompet kulit coklat">
+                    @error('title')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+                    <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <label for="color" class="form-label">Warna</label>
+                        <input type="text" name="color" id="color" class="form-control @error('color') is-invalid @enderror" value="{{ old('color', $report->color) }}" placeholder="Coklat">
+                        @error('color')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="col-6" id="brand-field">
+                        <label for="brand" class="form-label">Merek</label>
+                        <input type="text" name="brand" id="brand" class="form-control @error('brand') is-invalid @enderror" value="{{ old('brand', $report->brand) }}" placeholder="Opsional">
+                        @error('brand')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    </div>
+                <div class="mb-3">
+                    <label for="description" class="form-label required lost-required">Deskripsi</label>
                     <textarea name="description" id="description" rows="4" class="form-control @error('description') is-invalid @enderror"
                               placeholder="Ciri-ciri barang, isi, kondisi, dan di mana tepatnya.">{{ old('description', $report->description) }}</textarea>
                     <div class="form-text"><span id="desc-count">0</span> karakter · minimal 20</div>
@@ -98,6 +100,7 @@
                         <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
                 </div>
+                </details>
                 <div class="mb-1">
                     <label for="event_at" class="form-label required" data-label-lost="Waktu hilang" data-label-found="Waktu ditemukan">Waktu kejadian</label>
                     <input type="datetime-local" name="event_at" id="event_at" class="form-control @error('event_at') is-invalid @enderror"

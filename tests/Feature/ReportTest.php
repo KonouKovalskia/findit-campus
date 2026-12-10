@@ -246,4 +246,53 @@ class ReportTest extends TestCase
     {
         $this->actingAs(User::factory()->create())->get('/reports/create')->assertSee('(cek anti spam)');
     }
+
+    private function foundShort(array $override = []): array
+    {
+        return $this->payload(array_merge([
+            'type' => 'found',
+            'title' => '',
+            'description' => '',
+            'color' => '',
+            'brand' => '',
+            'photo' => UploadedFile::fake()->image('kunci.jpg', 900, 600),
+            'secret_detail' => 'Ada kunci loker nomor 17',
+        ], $override));
+    }
+
+    public function test_laporan_temuan_tanpa_judul_dan_deskripsi_diterima(): void
+    {
+        $gedung = \App\Models\CampusLocation::create(['name' => 'Gedung Deli (Gedung P)', 'short_name' => 'Gedung P', 'lat' => -6.97295, 'lng' => 107.62951]);
+
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', $this->foundShort(['campus_location_id' => $gedung->id]))
+            ->assertSessionHasNoErrors();
+
+        $report = Report::first();
+        $this->assertSame('Kunci ditemukan di Gedung Deli (Gedung P)', $report->title);
+        $this->assertNull($report->description);
+    }
+
+    public function test_judul_otomatis_tanpa_gedung(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/reports', $this->foundShort());
+
+        $this->assertSame('Kunci ditemukan di kampus', Report::first()->title);
+    }
+
+    public function test_laporan_hilang_tetap_wajib_judul(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->from('/reports/create')
+            ->post('/reports', $this->payload(['title' => '', 'description' => '']))
+            ->assertSessionHasErrors(['title', 'description']);
+    }
+
+    public function test_deskripsi_temuan_yang_diisi_tetap_minimal_20(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->from('/reports/create')
+            ->post('/reports', $this->foundShort(['description' => 'pendek']))
+            ->assertSessionHasErrors('description');
+    }
 }

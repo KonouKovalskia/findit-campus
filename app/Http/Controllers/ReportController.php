@@ -228,10 +228,10 @@ class ReportController extends Controller
 
         $validated = $request->validate([
             'type' => 'required|in:lost,found',
-            'title' => 'required|string|min:5|max:80',
+            'title' => 'required_if:type,lost|nullable|string|min:5|max:80',
             'category_id' => 'required|exists:categories,id',
             'campus_location_id' => 'nullable|exists:campus_locations,id',
-            'description' => 'required|string|min:20|max:2000',
+            'description' => 'required_if:type,lost|nullable|string|min:20|max:2000',
             'color' => 'nullable|string|max:30',
             'brand' => 'nullable|string|max:40',
             'details' => 'nullable|array',
@@ -260,6 +260,10 @@ class ReportController extends Controller
 
         if ($validated['type'] === 'lost') {
             $validated['secret_detail'] = null;
+        }
+        if (blank($validated['title'] ?? null)) {
+            $place = CampusLocation::find($validated['campus_location_id'] ?? null)?->name ?? 'kampus';
+            $validated['title'] = Category::find($validated['category_id'])->name.' ditemukan di '.$place;
         }
         $validated['details'] = $this->onlyKnownDetails($validated['details'] ?? [], Category::find($validated['category_id'])?->slug);
         unset($validated['photo']);
