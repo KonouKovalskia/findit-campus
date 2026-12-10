@@ -44,7 +44,7 @@
                     <div class="fw-bold text-truncate">{{ $claim->report->title }}</div>
                     <div class="small-caption">Diajukan {{ $claim->created_at->diffForHumans() }}</div>
                 </div>
-                <span class="status-badge s-{{ $claim->status }}">{{ $claim->status_label }}</span>
+                <span class="status-badge s-{{ $claim->status }}">{{ $claim->status === 'approved' ? 'Serah terima berjalan' : $claim->status_label }}</span>
             </a>
         @empty
             <div class="empty-state">
@@ -83,7 +83,7 @@
                         @if ($report->pending_claims)
                             <div class="mt-1"><span class="status-badge s-pending">{{ $report->pending_claims }} klaim menunggu keputusanmu</span></div>
                         @endif
-                        @if ($report->handover_claims)
+                        @if ($report->handover_claims || $claims->where('lost_report_id', $report->id)->where('status', 'approved')->isNotEmpty())
                             <div class="mt-1"><span class="status-badge s-approved">Serah terima berjalan</span></div>
                         @endif
                     </div>

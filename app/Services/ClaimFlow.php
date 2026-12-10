@@ -52,7 +52,7 @@ class ClaimFlow
                     'reviewed_by' => $decider->id,
                     'reviewed_at' => now(),
                 ]);
-                Alert::send($other->user_id, 'claim_update', 'Klaim kamu ditolak', $report->title, route('claims.show', $other));
+                Alert::send($other->user_id, 'claim_update', 'Klaim kamu ditolak', Claim::AUTO_REJECT_NOTE.' ('.$report->title.')', route('claims.show', $other));
             }
 
             $report->update(['status' => 'in_claim']);

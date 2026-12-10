@@ -559,6 +559,43 @@ class ClaimFlowTest extends TestCase
         $this->assertDatabaseMissing('report_matches', ['lost_report_id' => $lost->id, 'status' => 'claimed']);
     }
 
+    public function test_pemilik_hilang_melihat_serah_terima_berjalan(): void
+    {
+        $lost = Report::factory()->create(['user_id' => $this->owner->id, 'category_id' => $this->found->category_id]);
+        Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'lost_report_id' => $lost->id, 'status' => 'approved']));
+
+        $this->actingAs($this->owner)->get('/my/reports?tab=claims')->assertSee('Serah terima berjalan');
+        $this->actingAs($this->owner)->get('/my/reports?tab=lost')->assertSee('Serah terima berjalan');
+    }
+
+    public function test_tolak_otomatis_menyebut_alasan(): void
+    {
+        $other = User::factory()->create();
+        $c1 = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+        Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $other->id]));
+
+        $this->actingAs($this->finder)->post("/claims/{$c1->id}/approve");
+
+        $this->assertDatabaseHas('alerts', ['user_id' => $other->id, 'body' => Claim::AUTO_REJECT_NOTE.' ('.$this->found->title.')']);
+    }
+
+    public function test_batal_sendiri_tidak_tampil_sebagai_ditolak_penemu(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+        $this->actingAs($this->owner)->post("/claims/{$claim->id}/cancel");
+
+        $this->actingAs($this->owner)->get("/claims/{$claim->id}")->assertDontSee('step fail', false);
+    }
+
+    public function test_admin_hanya_membaca_chat(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'status' => 'approved']));
+
+        $this->actingAs($this->admin)->get("/claims/{$claim->id}")->assertDontSee('id="chat-form"', false)->assertSee('Kelola klaim ini di halaman admin');
+        $this->actingAs($this->admin)->postJson(route('ajax.messages.store', $claim), ['body' => 'Halo'])->assertForbidden();
+        $this->actingAs($this->owner)->postJson(route('ajax.messages.store', $claim), ['body' => 'Halo'])->assertCreated();
+    }
+
     public function test_nama_pemilik_tidak_ikut_dicocokkan(): void
     {
         $this->found->update(['details' => ['owner_name' => 'Budi', 'id_number' => '0042', 'color_detail' => 'Gantungan merah']]);

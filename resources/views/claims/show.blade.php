@@ -7,7 +7,7 @@
     $steps = [
         ['label' => 'Diajukan', 'state' => 'done'],
         ['label' => 'Dicek penemu', 'state' => match ($claim->status) {
-            'pending' => 'current', 'rejected', 'cancelled' => 'fail', default => 'done',
+            'pending' => 'current', 'rejected' => 'fail', 'cancelled' => $claim->reviewed_at ? 'done' : '', default => 'done',
         }],
         ['label' => 'Diserahkan', 'state' => match ($claim->status) {
             'returned' => 'done', 'approved' => 'current', default => '',
@@ -17,7 +17,13 @@
 
 <div class="row justify-content-center">
     <div class="col-lg-9">
-        <nav class="mb-3 small"><a href="{{ route('reports.mine', ['tab' => $isFinder ? 'found' : 'claims']) }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>{{ $isFinder ? 'Barang temuan saya' : 'Klaim saya' }}</a></nav>
+        <nav class="mb-3 small">
+            @if ($isFinder || $isClaimant)
+                <a href="{{ route('reports.mine', ['tab' => $isFinder ? 'found' : 'claims']) }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>{{ $isFinder ? 'Barang temuan saya' : 'Klaim saya' }}</a>
+            @else
+                <a href="{{ route('admin.claims.show', $claim) }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Kelola klaim ini di halaman admin</a>
+            @endif
+        </nav>
 
         <div class="section-card">
             <div class="d-flex gap-3 align-items-center mb-3">
@@ -148,11 +154,13 @@
                 <div class="chat-box" id="chat-box" aria-live="polite">
                     <div class="text-center small-caption" id="chat-empty">Belum ada pesan. Sapa dulu dan sepakati tempat bertemu.</div>
                 </div>
-                @if ($claim->status === 'approved')
+                @if ($claim->status === 'approved' && ($isFinder || $isClaimant))
                     <form class="chat-form" id="chat-form" autocomplete="off">
                         <input type="text" class="form-control" id="chat-input" maxlength="1000" placeholder="Tulis pesan…" aria-label="Tulis pesan">
                         <button class="btn btn-ink" aria-label="Kirim"><i class="bi bi-send"></i></button>
                     </form>
+                @elseif ($claim->status === 'approved')
+                    <div class="chat-form justify-content-center small-caption">Chat ini hanya untuk penemu dan pengklaim.</div>
                 @else
                     <div class="chat-form justify-content-center small-caption">Chat ditutup karena serah terima sudah selesai.</div>
                 @endif
