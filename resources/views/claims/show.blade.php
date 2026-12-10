@@ -70,6 +70,9 @@
                 <div class="col-md-6">
                     <div class="small-caption fw-bold">Bukti kepemilikan</div>
                     <p class="mb-0">{{ $claim->proof }}</p>
+                    @if ($claim->proof_photo_url)
+                        <a href="{{ $claim->proof_photo_url }}" target="_blank" rel="noopener"><img src="{{ $claim->proof_photo_url }}" alt="Foto bukti kepemilikan" class="mt-2 rounded" style="max-width: 220px"></a>
+                    @endif
                 </div>
             </div>
 

@@ -19,7 +19,7 @@ class Claim extends Model
     ];
 
     protected $fillable = [
-        'report_id', 'user_id', 'lost_report_id', 'secret_answer', 'proof', 'status',
+        'report_id', 'user_id', 'lost_report_id', 'secret_answer', 'proof', 'proof_photo', 'status',
         'admin_note', 'reviewed_by', 'reviewed_at', 'returned_at',
     ];
 
@@ -62,6 +62,11 @@ class Claim extends Model
     public function messages()
     {
         return $this->hasMany(Message::class);
+    }
+
+    public function getProofPhotoUrlAttribute(): ?string
+    {
+        return $this->proof_photo ? asset('storage/'.$this->proof_photo) : null;
     }
 
     public function getStatusLabelAttribute(): string

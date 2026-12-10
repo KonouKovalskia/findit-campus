@@ -18,6 +18,7 @@
         <a href="{{ route('admin.reports.index') }}" class="nav-link {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}"><i class="bi bi-card-list"></i>Laporan</a>
         <a href="{{ route('admin.users.index') }}" class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}"><i class="bi bi-people"></i>Pengguna</a>
         <a href="{{ route('admin.categories.index') }}" class="nav-link {{ request()->routeIs('admin.categories.*') ? 'active' : '' }}"><i class="bi bi-tags"></i>Kategori</a>
+        <a href="{{ route('admin.locations.index') }}" class="nav-link {{ request()->routeIs('admin.locations.*') ? 'active' : '' }}"><i class="bi bi-building"></i>Gedung</a>
         <div class="side-label">Aplikasi</div>
         <a href="{{ route('map') }}" class="nav-link"><i class="bi bi-map"></i>Peta Global</a>
     </aside>

@@ -374,4 +374,39 @@ class ClaimFlowTest extends TestCase
 
         $this->assertSame('pending', $claim->fresh()->status);
     }
+
+    public function test_klaim_dengan_bukti_foto(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload([
+            'proof_photo' => \Illuminate\Http\UploadedFile::fake()->image('bukti.jpg'),
+        ]))->assertRedirect();
+
+        $claim = Claim::first();
+        $this->assertNotNull($claim->proof_photo);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($claim->proof_photo);
+        $this->actingAs($this->finder)->get("/claims/{$claim->id}")->assertSee($claim->proof_photo);
+        $this->actingAs($this->admin)->get("/admin/claims/{$claim->id}")->assertSee($claim->proof_photo);
+    }
+
+    public function test_bukti_foto_klaim_tidak_tampil_ke_publik(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload([
+            'proof_photo' => \Illuminate\Http\UploadedFile::fake()->image('bukti.jpg'),
+        ]));
+        $claim = Claim::first();
+        auth()->logout();
+
+        $this->get("/reports/{$this->found->id}")->assertOk()->assertDontSee($claim->proof_photo);
+        $this->actingAs(User::factory()->create())->get("/claims/{$claim->id}")->assertForbidden();
+    }
+
+    public function test_bukti_foto_bukan_gambar_ditolak(): void
+    {
+        $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload([
+            'proof_photo' => \Illuminate\Http\UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf'),
+        ]))->assertSessionHasErrors('proof_photo');
+    }
 }

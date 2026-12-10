@@ -7,7 +7,9 @@ use App\Models\Claim;
 use App\Models\Report;
 use App\Models\ReportMatch;
 use App\Services\ClaimFlow;
+use App\Services\PhotoService;
 use Illuminate\Http\Request;
+use RuntimeException;
 use Illuminate\Support\Facades\Auth;
 
 class ClaimController extends Controller
@@ -45,8 +47,20 @@ class ClaimController extends Controller
         $validated = $request->validate([
             'secret_answer' => 'required|string|min:5|max:500',
             'proof' => 'required|string|min:20|max:1000',
+            'proof_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:'.config('findit.reports.photo_max_kb'),
             'lost_report_id' => 'nullable|integer|in:'.$this->myLostReports()->pluck('id')->implode(','),
         ]);
+
+        unset($validated['proof_photo']);
+        if ($request->hasFile('proof_photo')) {
+            try {
+                $stored = app(PhotoService::class)->store($request->file('proof_photo'));
+                app(PhotoService::class)->delete($stored['photo_thumb']);
+                $validated['proof_photo'] = $stored['photo'];
+            } catch (RuntimeException $e) {
+                return back()->withInput()->withErrors(['proof_photo' => 'Foto tidak bisa dibaca. Coba foto lain dalam format JPG atau PNG.']);
+            }
+        }
 
         $validated['report_id'] = $report->id;
         $validated['user_id'] = Auth::id();

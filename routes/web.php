@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\CampusLocationController as AdminCampusLocationController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\ClaimController as AdminClaimController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -89,4 +90,5 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::post('/users/{user}/toggle-active', [AdminUserController::class, 'toggleActive'])->name('users.toggleActive');
 
     Route::resource('categories', AdminCategoryController::class)->except('show');
+    Route::resource('locations', AdminCampusLocationController::class)->except('show');
 });
