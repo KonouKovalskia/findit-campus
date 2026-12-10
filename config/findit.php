@@ -49,6 +49,7 @@ return [
     'ai' => [
         'providers' => array_values(array_filter(array_map('trim', explode(',', (string) env('AI_PROVIDERS', 'gemini'))))),
         'timeout' => 45,
+        'detect_timeout' => 10,
 
         // Google AI Studio, tier gratis
         'gemini' => [

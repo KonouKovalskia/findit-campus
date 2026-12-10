@@ -114,7 +114,7 @@
             <div class="section-card">
                 <div class="section-title">Foto barang <span class="small-caption fw-normal" id="photo-hint"></span></div>
                 <label class="upload-box @if ($errors->has('photos') || $errors->has('photos.*')) border-danger @endif" for="photo">
-                    <input type="file" name="photos[]" id="photo" accept="image/jpeg,image/png,image/webp" multiple>
+                    <input type="file" name="photos[]" id="photo" accept="image/jpeg,image/png,image/webp" multiple data-detect-url="{{ route('ajax.reports.detect') }}">
                     <img id="photo-preview" src="{{ $report->photo_url }}" alt="Pratinjau foto" @if (! $report->photo_url) style="display:none" @endif>
                     <div class="text-start">
                         <div class="fw-bold"><i class="bi bi-camera me-1"></i><span id="photo-label">{{ $report->photo_url ? 'Ganti foto' : 'Pilih atau ambil 1 sampai 3 foto' }}</span></div>
@@ -122,6 +122,8 @@
                     </div>
                 </label>
                 <div class="photo-previews mt-2" id="photo-previews"></div>
+                <div class="small-caption mt-2" id="detect-status" role="status"></div>
+                <div class="alert alert-warning small mt-2 mb-0" id="detect-sensitive" style="display:none">Foto tampak memuat kartu identitas atau kartu bank. Ganti foto atau tutupi data pribadinya.</div>
                 <div class="invalid-feedback d-block" id="photo-error">{{ $errors->first('photos') ?: $errors->first('photos.*') }}</div>
             </div>
 

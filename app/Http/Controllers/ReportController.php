@@ -10,6 +10,7 @@ use App\Models\Report;
 use App\Services\AiMatcher;
 use App\Services\ClaimFlow;
 use App\Services\MatchService;
+use App\Services\PhotoDetector;
 use App\Services\PhotoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -209,6 +210,20 @@ class ReportController extends Controller
         $this->matcher->removeSuggestions($report);
 
         return back()->with('success', 'Ikut senang barangmu sudah ketemu! Laporan ditandai Selesai.');
+    }
+
+    public function detect(Request $request, PhotoDetector $detector)
+    {
+        $request->validate([
+            'photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:'.config('findit.reports.photo_max_kb'),
+        ]);
+
+        $data = $detector->detect($request->file('photo'));
+        if (! $data) {
+            return response()->json(['ok' => false, 'message' => 'Deteksi otomatis gagal, isi manual.'], 200);
+        }
+
+        return response()->json(['ok' => true, 'data' => $data], 200);
     }
 
     public function extend(Report $report)

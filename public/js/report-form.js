@@ -62,7 +62,70 @@ $(document).ready(function () {
             reader.readAsDataURL(file);
         });
         $('#photo-label').text(files.length + ' foto dipilih');
+        detectFromPhoto(files[0]);
     });
+
+    function markAi($label) {
+        if (!$label.find('.ai-badge').length) {
+            $label.append(' <span class="ai-badge">Terisi otomatis oleh AI</span>');
+        }
+    }
+
+    function fillIfEmpty(selector, value) {
+        const $field = $(selector);
+        if (!value || $.trim($field.val()) !== '') return;
+        $field.val(value).trigger('input');
+        markAi($('label[for="' + $field.attr('id') + '"]'));
+    }
+
+    $('#title, #color, #brand, #description').on('input', function (e) {
+        if (e.originalEvent) {
+            $('label[for="' + this.id + '"] .ai-badge').remove();
+        }
+    });
+    $('input[name="category_id"]').on('change', function (e) {
+        if (e.originalEvent) {
+            $('.category-chips').prev('.form-label').find('.ai-badge').remove();
+        }
+    });
+
+    function detectFromPhoto(file) {
+        const data = new FormData();
+        data.append('photo', file);
+        $('#detect-sensitive').hide();
+        $('#detect-status').text('Mendeteksi barang dari foto...');
+
+        $.ajax({
+            url: $('#photo').data('detect-url'),
+            method: 'POST',
+            data: data,
+            processData: false,
+            contentType: false,
+            dataType: 'json',
+            timeout: 20000,
+        }).done(function (res) {
+            if (!res.ok) {
+                $('#detect-status').text(res.message);
+                return;
+            }
+            const d = res.data;
+            $('#item-details').attr('open', true);
+            fillIfEmpty('#title', d.title);
+            fillIfEmpty('#color', d.color);
+            fillIfEmpty('#brand', d.brand);
+            fillIfEmpty('#description', d.description);
+            if (d.category_slug && !$('input[name="category_id"]:checked').length) {
+                $('input[name="category_id"][data-slug="' + d.category_slug + '"]').prop('checked', true).trigger('change');
+                markAi($('.category-chips').prev('.form-label'));
+            }
+            $('#detect-status').text('Periksa lagi isian dari AI sebelum mengirim.');
+            $('#detect-sensitive').toggle(!!d.sensitive);
+        }).fail(function (xhr) {
+            $('#detect-status').text(xhr.status === 429
+                ? 'Batas 10 deteksi per jam tercapai, isi manual.'
+                : 'Deteksi otomatis gagal, isi manual.');
+        });
+    }
 
     // ---------- Peta pemilih lokasi ----------
     const startLat = parseFloat($('#lat').val());

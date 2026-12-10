@@ -110,40 +110,9 @@ class AiMatcher
         return $scored;
     }
 
-    // Google AI Studio: endpoint generateContent dengan keluaran JSON sesuai skema
     private function askGemini(array $parts): ?array
     {
-        $contents = [];
-        foreach ($parts as $part) {
-            $contents[] = isset($part['image'])
-                ? ['inlineData' => ['mimeType' => 'image/jpeg', 'data' => $part['image']]]
-                : ['text' => $part['text']];
-        }
-
-        $model = config('findit.ai.gemini.model');
-        $response = Http::withHeaders(['x-goog-api-key' => config('findit.ai.gemini.api_key')])
-            ->timeout(config('findit.ai.timeout'))
-            ->post(config('findit.ai.gemini.url')."/$model:generateContent", [
-                'systemInstruction' => ['parts' => [['text' => self::SYSTEM]]],
-                'contents' => [['role' => 'user', 'parts' => $contents]],
-                'generationConfig' => [
-                    'temperature' => 0.2,
-                    'responseMimeType' => 'application/json',
-                    'responseJsonSchema' => $this->schema(),
-                ],
-            ])
-            ->throw()
-            ->json();
-
-        $text = '';
-        foreach ($response['candidates'][0]['content']['parts'] ?? [] as $part) {
-            // Bagian "thought" adalah proses berpikir model, bukan jawaban
-            if (isset($part['text']) && empty($part['thought'])) {
-                $text .= $part['text'];
-            }
-        }
-
-        return $this->decode($text);
+        return app(GeminiClient::class)->generate($parts, $this->schema(), self::SYSTEM);
     }
 
     // OpenCode Console: format OpenAI chat completions, hanya teks (tidak semua model bisa membaca foto)
@@ -166,20 +135,7 @@ class AiMatcher
             ->throw()
             ->json();
 
-        return $this->decode($response['choices'][0]['message']['content'] ?? '');
-    }
-
-    // Ambil objek JSON dari jawaban, termasuk bila model membungkusnya dengan ```json
-    private function decode(string $text): ?array
-    {
-        $text = trim($text);
-        if (preg_match('/\{.*\}/s', $text, $found)) {
-            $text = $found[0];
-        }
-
-        $data = json_decode($text, true);
-
-        return is_array($data) ? $data : null;
+        return GeminiClient::decode($response['choices'][0]['message']['content'] ?? '');
     }
 
     private function describe(Report $report): string
