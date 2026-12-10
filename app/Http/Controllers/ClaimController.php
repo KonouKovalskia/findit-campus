@@ -14,20 +14,11 @@ class ClaimController extends Controller
 {
     public function __construct(private ClaimFlow $flow) {}
 
-    // Klaim yang saya kirim + klaim masuk untuk barang temuan saya
     public function index()
     {
-        $sent = Claim::with('report.campusLocation')
-            ->where('user_id', Auth::id())
-            ->latest()
-            ->get();
+        session()->reflash();
 
-        $incoming = Claim::with('report', 'user')
-            ->whereHas('report', fn ($q) => $q->where('user_id', Auth::id()))
-            ->latest()
-            ->get();
-
-        return view('claims.index', compact('sent', 'incoming'));
+        return redirect()->route('reports.mine', ['tab' => 'claims']);
     }
 
     public function create(Request $request, Report $report)
@@ -73,8 +64,7 @@ class ClaimController extends Controller
 
         Alert::send($report->user_id, 'claim_new', 'Ada klaim, cocokkan jawabannya', $report->title, route('claims.show', $claim));
 
-        return redirect()->route('claims.show', $claim)
-            ->with('success', 'Klaim terkirim. Penemu akan mencocokkan jawabanmu dengan ciri rahasia yang ia catat.');
+        return redirect()->route('claims.show', $claim);
     }
 
     public function show(Claim $claim)

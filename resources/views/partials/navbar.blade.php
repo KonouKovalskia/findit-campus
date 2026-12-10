@@ -9,8 +9,8 @@
             <li><a class="nav-link {{ request()->routeIs('map') ? 'active' : '' }}" href="{{ route('map') }}">Peta</a></li>
             <li><a class="nav-link {{ request()->routeIs('reports.index') ? 'active' : '' }}" href="{{ route('reports.index') }}">Jelajah</a></li>
             @auth
-                <li><a class="nav-link {{ request()->routeIs('reports.mine') ? 'active' : '' }}" href="{{ route('reports.mine') }}">Laporan Saya</a></li>
-                <li><a class="nav-link {{ request()->routeIs('claims.*') ? 'active' : '' }}" href="{{ route('claims.index') }}">Klaim</a></li>
+                <li><a class="nav-link {{ request()->routeIs('reports.mine') && request('tab') !== 'claims' ? 'active' : '' }}" href="{{ route('reports.mine') }}">Laporan Saya</a></li>
+                <li><a class="nav-link {{ request()->routeIs('claims.*') || request('tab') === 'claims' ? 'active' : '' }}" href="{{ route('reports.mine', ['tab' => 'claims']) }}">Klaim</a></li>
                 @if (Auth::user()->isAdmin())
                     <li><a class="nav-link {{ request()->routeIs('admin.*') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">Admin</a></li>
                 @endif
@@ -50,7 +50,7 @@
                         </li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="{{ route('reports.mine') }}"><i class="bi bi-card-list me-2"></i>Laporan Saya</a></li>
-                        <li><a class="dropdown-item" href="{{ route('claims.index') }}"><i class="bi bi-patch-check me-2"></i>Klaim</a></li>
+                        <li><a class="dropdown-item" href="{{ route('reports.mine', ['tab' => 'claims']) }}"><i class="bi bi-patch-check me-2"></i>Klaim</a></li>
                         @if (Auth::user()->isAdmin())
                             <li><a class="dropdown-item" href="{{ route('admin.dashboard') }}"><i class="bi bi-speedometer2 me-2"></i>Panel Admin</a></li>
                         @endif

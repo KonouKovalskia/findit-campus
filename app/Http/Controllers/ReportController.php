@@ -203,7 +203,7 @@ class ReportController extends Controller
         return back()->with('success', 'Ikut senang barangmu sudah ketemu! Laporan ditandai Selesai.');
     }
 
-    public function mine()
+    public function mine(Request $request)
     {
         $reports = Report::with('category', 'campusLocation')
             ->withCount([
@@ -215,9 +215,14 @@ class ReportController extends Controller
             ->latest()
             ->get();
 
+        $claims = Claim::with('report')->where('user_id', Auth::id())->latest()->get();
+        $tab = in_array($request->query('tab'), ['lost', 'found', 'claims']) ? $request->query('tab') : 'lost';
+
         return view('reports.mine', [
-            'active' => $reports->filter->isOpen(),
-            'history' => $reports->reject->isOpen(),
+            'tab' => $tab,
+            'lost' => $reports->where('type', 'lost'),
+            'found' => $reports->where('type', 'found'),
+            'claims' => $claims,
         ]);
     }
 

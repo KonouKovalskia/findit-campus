@@ -258,4 +258,36 @@ class ClaimFlowTest extends TestCase
         $this->assertSame('resolved', $this->found->fresh()->status);
         $this->assertSame('resolved', $lost->fresh()->status);
     }
+
+    public function test_tab_klaim_kosong(): void
+    {
+        $this->actingAs($this->owner)->get('/my/reports?tab=claims')->assertOk()->assertSee('Tidak ada barang yang sedang Anda klaim.');
+    }
+
+    public function test_route_klaim_lama_dialihkan(): void
+    {
+        $this->actingAs($this->owner)->get('/claims')->assertRedirect('/my/reports?tab=claims');
+    }
+
+    public function test_setelah_klaim_hanya_satu_pesan(): void
+    {
+        $response = $this->actingAs($this->owner)->followingRedirects()
+            ->post("/reports/{$this->found->id}/claims", $this->claimPayload());
+
+        $response->assertSee('Klaim terkirim. Menunggu penemu mencocokkan jawabanmu.')
+            ->assertDontSee('Admin akan mencocokkan')
+            ->assertDontSee('flash-success');
+    }
+
+    public function test_tab_temuan_menampilkan_klaim_menunggu(): void
+    {
+        Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+
+        $this->actingAs($this->finder)->get('/my/reports?tab=found')->assertSee('1 klaim menunggu keputusanmu');
+    }
+
+    public function test_tab_hilang_tidak_menampilkan_laporan_temuan(): void
+    {
+        $this->actingAs($this->finder)->get('/my/reports?tab=lost')->assertDontSee($this->found->title);
+    }
 }

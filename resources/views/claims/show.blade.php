@@ -17,7 +17,7 @@
 
 <div class="row justify-content-center">
     <div class="col-lg-9">
-        <nav class="mb-3 small"><a href="{{ route('claims.index') }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Semua klaim</a></nav>
+        <nav class="mb-3 small"><a href="{{ route('reports.mine', ['tab' => $isFinder ? 'found' : 'claims']) }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>{{ $isFinder ? 'Barang temuan saya' : 'Klaim saya' }}</a></nav>
 
         <div class="section-card">
             <div class="d-flex gap-3 align-items-center mb-3">
@@ -45,7 +45,7 @@
             </div>
 
             @if ($claim->status === 'pending')
-                <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>{{ $isFinder ? 'Cocokkan jawaban di bawah dengan ciri rahasia yang kamu catat, lalu putuskan.' : 'Menunggu penemu mencocokkan jawabanmu. Kamu akan mendapat notifikasi saat klaim diputuskan.' }}</span></div>
+                <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>{{ $isFinder ? 'Cocokkan jawaban di bawah dengan ciri rahasia yang kamu catat, lalu putuskan.' : 'Klaim terkirim. Menunggu penemu mencocokkan jawabanmu. Kamu akan mendapat notifikasi saat klaim diputuskan.' }}</span></div>
             @elseif ($claim->status === 'rejected')
                 <div class="flash flash-error"><i class="bi bi-x-circle-fill"></i><div><strong>Klaim ditolak.</strong> {{ $claim->admin_note }}</div></div>
             @elseif ($claim->status === 'approved')
