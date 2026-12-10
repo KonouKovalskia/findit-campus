@@ -148,7 +148,7 @@ class AiMatcherTest extends TestCase
             'color' => 'Hitam',
             'brand' => 'Honda',
             'secret_detail' => 'Ada kunci loker nomor 17',
-            'photo' => UploadedFile::fake()->image('kunci.jpg', 900, 600),
+            'photos' => [UploadedFile::fake()->image('kunci.jpg', 900, 600)],
             'event_at' => now()->subHour()->format('Y-m-d H:i'),
             'lat' => -6.97295,
             'lng' => 107.62951,

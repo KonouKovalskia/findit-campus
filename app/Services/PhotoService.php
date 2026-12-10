@@ -45,9 +45,9 @@ class PhotoService
         ];
     }
 
-    public function delete(?string $photo, ?string $thumb): void
+    public function delete(?string ...$paths): void
     {
-        Storage::disk('public')->delete(array_filter([$photo, $thumb]));
+        Storage::disk('public')->delete(array_values(array_filter($paths)));
     }
 
     private function resize(\GdImage $src, int $maxSide): \GdImage

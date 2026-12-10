@@ -82,6 +82,11 @@ class Report extends Model
         return $this->belongsTo(CampusLocation::class);
     }
 
+    public function photos()
+    {
+        return $this->hasMany(ReportPhoto::class)->orderBy('position');
+    }
+
     public function claims()
     {
         return $this->hasMany(Claim::class);

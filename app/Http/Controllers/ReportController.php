@@ -71,11 +71,13 @@ class ReportController extends Controller
         $validated = $this->validateReport($request);
         $validated['user_id'] = Auth::id();
 
-        if ($request->hasFile('photo')) {
-            $validated = array_merge($validated, $this->storePhoto($request));
+        $stored = $this->storePhotos($request);
+        if ($stored) {
+            $validated += $stored[0];
         }
 
         $report = Report::create($validated);
+        $this->attachPhotos($report, $stored);
         $this->runMatching($report);
 
         return redirect()->route('reports.show', $report)
@@ -134,10 +136,12 @@ class ReportController extends Controller
         $request->merge(['type' => $report->type]);
         $validated = $this->validateReport($request, $report);
 
-        $oldPhoto = [$report->photo, $report->photo_thumb];
-        if ($request->hasFile('photo')) {
+        $oldPhotos = $report->photos()->get();
+        $oldCover = [$report->photo, $report->photo_thumb];
+        $stored = $this->storePhotos($request);
+        if ($stored) {
             // Foto baru disimpan dulu; foto lama baru dihapus setelah penyimpanan berhasil
-            $validated = array_merge($validated, $this->storePhoto($request));
+            $validated += $stored[0];
         }
 
         $report->fill($validated);
@@ -145,8 +149,10 @@ class ReportController extends Controller
         $typeChanged = $report->isDirty('type');
         $report->save();
 
-        if ($request->hasFile('photo')) {
-            $this->photos->delete(...$oldPhoto);
+        if ($stored) {
+            $report->photos()->delete();
+            $this->attachPhotos($report, $stored);
+            $this->photos->delete(...$oldCover, ...$oldPhotos->flatMap(fn ($p) => [$p->path, $p->thumb])->all());
         }
 
         // Jenis berubah (hilang <-> temuan): kandidat lama dari sisi sebelumnya tidak berlaku lagi
@@ -167,7 +173,8 @@ class ReportController extends Controller
             return back()->with('error', 'Laporan yang sudah pernah diklaim tidak bisa dihapus. Gunakan tombol Tutup.');
         }
 
-        $this->photos->delete($report->photo, $report->photo_thumb);
+        $files = $report->photos->flatMap(fn ($p) => [$p->path, $p->thumb])->all();
+        $this->photos->delete($report->photo, $report->photo_thumb, ...$files);
         $report->delete();
 
         return redirect()->route('reports.mine')->with('success', 'Laporan berhasil dihapus.');
@@ -258,12 +265,15 @@ class ReportController extends Controller
             'location_note' => 'nullable|string|max:120',
             'lat' => 'required|numeric|between:-90,90',
             'lng' => 'required|numeric|between:-180,180',
-            'photo' => ($needsPhoto ? 'required' : 'nullable').'|image|mimes:jpg,jpeg,png,webp|dimensions:max_width=6000,max_height=6000|max:'.config('findit.reports.photo_max_kb'),
+            'photos' => ($needsPhoto ? 'required' : 'nullable').'|array|max:3',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp|dimensions:max_width=6000,max_height=6000|max:'.config('findit.reports.photo_max_kb'),
             'secret_detail' => 'required_if:type,found|nullable|string|min:5|max:255',
         ], [
             'event_at.before_or_equal' => 'Waktu kejadian tidak boleh di masa depan.',
             'event_at.after_or_equal' => 'Waktu kejadian paling lama 60 hari yang lalu.',
-            'photo.required' => 'Foto wajib untuk laporan barang temuan.',
+            'photos.required' => 'Foto wajib untuk laporan barang temuan.',
+            'photos.max' => 'Maksimal 3 foto.',
+            'photos.*.max' => 'Ukuran foto maksimal 2 MB.',
             'secret_detail.required_if' => 'Ciri rahasia wajib diisi untuk barang temuan.',
             'lat.required' => 'Tentukan titik lokasi di peta.',
             'lng.required' => 'Tentukan titik lokasi di peta.',
@@ -286,7 +296,7 @@ class ReportController extends Controller
             $validated['title'] = $this->autoTitle($validated['category_id'], $validated['campus_location_id'] ?? null);
         }
         $validated['details'] = $this->onlyKnownDetails($validated['details'] ?? [], Category::find($validated['category_id'])?->slug);
-        unset($validated['photo']);
+        unset($validated['photos']);
 
         return $validated;
     }
@@ -328,12 +338,25 @@ class ReportController extends Controller
     }
 
     // Foto yang lolos validasi tapi rusak saat diproses GD dikembalikan sebagai pesan validasi, bukan error 500
-    private function storePhoto(Request $request): array
+    private function storePhotos(Request $request): array
     {
+        $stored = [];
         try {
-            return $this->photos->store($request->file('photo'));
+            foreach ($request->file('photos', []) as $file) {
+                $stored[] = $this->photos->store($file);
+            }
         } catch (RuntimeException $e) {
-            back()->withInput()->withErrors(['photo' => 'Foto tidak bisa dibaca. Coba foto lain dalam format JPG atau PNG.'])->throwResponse();
+            $this->photos->delete(...collect($stored)->flatten()->all());
+            back()->withInput()->withErrors(['photos' => 'Foto tidak bisa dibaca. Coba foto lain dalam format JPG atau PNG.'])->throwResponse();
+        }
+
+        return $stored;
+    }
+
+    private function attachPhotos(Report $report, array $stored): void
+    {
+        foreach ($stored as $i => $photo) {
+            $report->photos()->create(['path' => $photo['photo'], 'thumb' => $photo['photo_thumb'], 'position' => $i]);
         }
     }
 

@@ -13,11 +13,20 @@
     <div class="col-lg-7">
         <div class="detail-photo {{ $report->photo_url ? '' : 'is-empty' }}">
             @if ($report->photo_url)
-                <img src="{{ $report->photo_url }}" alt="{{ $report->title }}">
+                <img src="{{ $report->photo_url }}" alt="{{ $report->title }}" id="detail-photo-main">
             @else
                 <div class="photo-empty {{ $report->type }}"><i class="bi bi-{{ $report->category->icon }}"></i></div>
             @endif
         </div>
+        @if ($report->photos->count() > 1)
+            <div class="photo-strip mt-2">
+                @foreach ($report->photos as $photo)
+                    <button type="button" class="photo-strip-item {{ $loop->first ? 'active' : '' }}" data-src="{{ $photo->url }}" aria-label="Foto {{ $loop->iteration }}">
+                        <img src="{{ $photo->thumb_url }}" alt="">
+                    </button>
+                @endforeach
+            </div>
+        @endif
 
         <div class="section-card mt-3">
             <div class="section-title"><i class="bi bi-geo-alt"></i>Lokasi {{ $report->isLost() ? 'terakhir terlihat' : 'ditemukan' }}</div>

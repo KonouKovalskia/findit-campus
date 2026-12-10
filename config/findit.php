@@ -20,7 +20,7 @@ return [
     'reports' => [
         'max_per_day' => 10,
         'max_age_days' => 60,
-        'photo_max_kb' => 4096,
+        'photo_max_kb' => 2048,
     ],
 
     'category_fields' => [

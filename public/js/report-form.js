@@ -36,19 +36,32 @@ $(document).ready(function () {
 
     // ---------- Pratinjau foto sebelum diunggah ----------
     $('#photo').on('change', function () {
-        const file = this.files[0];
-        if (!file) return;
-        if (file.size > 4 * 1024 * 1024) {
-            alert('Ukuran foto maksimal 4 MB.');
+        const files = Array.from(this.files);
+        $('#photo-error').text('');
+        $('#photo-previews').empty();
+        if (!files.length) return;
+        if (files.length > 3) {
+            $('#photo-error').text('Maksimal 3 foto.');
             $(this).val('');
             return;
         }
-        const reader = new FileReader();
-        reader.onload = function (e) {
-            $('#photo-preview').attr('src', e.target.result).show();
-            $('#photo-label').text(file.name);
-        };
-        reader.readAsDataURL(file);
+        if (files.some(function (f) { return f.size > 2 * 1024 * 1024; })) {
+            $('#photo-error').text('Ukuran foto maksimal 2 MB.');
+            $(this).val('');
+            return;
+        }
+        files.forEach(function (file, i) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                if (i === 0) {
+                    $('#photo-preview').attr('src', e.target.result).show();
+                } else {
+                    $('#photo-previews').append($('<img alt="">').attr('src', e.target.result));
+                }
+            };
+            reader.readAsDataURL(file);
+        });
+        $('#photo-label').text(files.length + ' foto dipilih');
     });
 
     // ---------- Peta pemilih lokasi ----------

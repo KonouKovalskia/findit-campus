@@ -95,6 +95,9 @@ class DemoReportSeeder extends Seeder
             }
 
             $report = Report::create($data);
+            if ($photo) {
+                $report->photos()->create(['path' => $report->photo, 'thumb' => $report->photo_thumb]);
+            }
             $report->created_at = $report->event_at->copy()->addMinutes(20);
             $report->save();
             $created[$i] = $report;
