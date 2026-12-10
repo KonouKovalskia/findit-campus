@@ -23,7 +23,7 @@ class ExpireReports extends Command
         foreach ($ids as $id) {
             $report = DB::transaction(function () use ($id, $flow) {
                 $report = Report::whereKey($id)->lockForUpdate()->first();
-                if (! $report->isOpen() || $report->expires_at->isFuture()) {
+                if (! $report->isOpen() || $report->expires_at->isFuture() || $report->claims()->where('status', 'approved')->exists()) {
                     return null;
                 }
 

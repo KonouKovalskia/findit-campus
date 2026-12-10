@@ -6,12 +6,14 @@ use App\Models\Alert;
 use App\Models\Claim;
 use App\Models\Report;
 use App\Models\ReportMatch;
+use App\Models\User;
 use App\Services\ClaimFlow;
 use App\Services\PhotoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class ClaimController extends Controller
@@ -54,21 +56,24 @@ class ClaimController extends Controller
         ]);
 
         unset($validated['proof_photo']);
-        if ($request->hasFile('proof_photo')) {
-            try {
-                $stored = app(PhotoService::class)->store($request->file('proof_photo'), 'local');
-                Storage::disk('local')->delete($stored['photo_thumb']);
-                $validated['proof_photo'] = $stored['photo'];
-            } catch (RuntimeException $e) {
-                return back()->withInput()->withErrors(['proof_photo' => 'Foto tidak bisa dibaca. Coba foto lain dalam format JPG atau PNG.']);
-            }
-        }
-
         $validated['report_id'] = $report->id;
         $validated['user_id'] = Auth::id();
-        $claim = DB::transaction(function () use ($report, $validated) {
+        $claim = DB::transaction(function () use ($request, $report, $validated) {
+            User::whereKey(Auth::id())->lockForUpdate()->first();
             $locked = Report::whereKey($report->id)->lockForUpdate()->first();
-            abort_unless($locked->isOpen() && ! $locked->claims()->where('status', 'approved')->exists(), 409, 'Laporan ini sudah tidak bisa diklaim.');
+            if ($response = $this->guardCanClaim($locked)) {
+                return $response;
+            }
+
+            if ($request->hasFile('proof_photo')) {
+                try {
+                    $stored = app(PhotoService::class)->store($request->file('proof_photo'), 'local');
+                } catch (RuntimeException $e) {
+                    throw ValidationException::withMessages(['proof_photo' => 'Foto tidak bisa dibaca. Coba foto lain dalam format JPG atau PNG.']);
+                }
+                Storage::disk('local')->delete($stored['photo_thumb']);
+                $validated['proof_photo'] = $stored['photo'];
+            }
 
             $claim = Claim::create($validated);
             if ($locked->status === 'open') {
@@ -77,6 +82,10 @@ class ClaimController extends Controller
 
             return $claim;
         });
+
+        if (! $claim instanceof Claim) {
+            return $claim;
+        }
 
         if ($claim->lost_report_id) {
             ReportMatch::where('lost_report_id', $claim->lost_report_id)

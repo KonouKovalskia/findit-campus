@@ -495,4 +495,77 @@ class ClaimFlowTest extends TestCase
 
         $this->get(route('claims.proofPhoto', Claim::first()))->assertRedirect('/login');
     }
+
+    public function test_penemu_tidak_bisa_membatalkan_setelah_pengklaim_menerima(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'status' => 'approved', 'claimant_confirmed_at' => now()]));
+
+        $this->actingAs($this->finder)->post("/claims/{$claim->id}/revoke", ['revoke_note' => 'Salah pilih pengklaim'])->assertStatus(409);
+
+        $this->assertSame('approved', $claim->fresh()->status);
+    }
+
+    public function test_pengklaim_tidak_bisa_mundur_setelah_barang_diserahkan(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'status' => 'approved', 'finder_confirmed_at' => now()]));
+        $this->found->update(['status' => 'in_claim']);
+
+        $this->actingAs($this->owner)->get("/claims/{$claim->id}")->assertDontSee('Batalkan klaim');
+        $this->actingAs($this->owner)->post("/claims/{$claim->id}/cancel")->assertStatus(409);
+
+        $this->assertSame('approved', $claim->fresh()->status);
+        $this->assertSame('in_claim', $this->found->fresh()->status);
+    }
+
+    public function test_serah_terima_ditolak_bila_laporan_sudah_ditutup(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'status' => 'approved', 'finder_confirmed_at' => now()]));
+        $this->found->update(['status' => 'closed']);
+
+        $this->actingAs($this->owner)->post("/claims/{$claim->id}/returned")->assertStatus(409);
+
+        $this->assertSame('closed', $this->found->fresh()->status);
+        $this->assertNull($claim->fresh()->returned_at);
+    }
+
+    public function test_klaim_pada_laporan_tersembunyi_tidak_bisa_disetujui(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+        $this->found->update(['is_hidden' => true]);
+
+        $this->actingAs($this->finder)->post("/claims/{$claim->id}/approve")->assertStatus(409);
+
+        $this->assertSame('pending', $claim->fresh()->status);
+    }
+
+    public function test_alasan_tolak_yang_sama_dengan_teks_otomatis_tetap_memblokir(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+        $this->actingAs($this->finder)->post("/claims/{$claim->id}/reject", ['note' => Claim::AUTO_REJECT_NOTE]);
+
+        $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload());
+
+        $this->assertSame(1, Claim::where('user_id', $this->owner->id)->count());
+    }
+
+    public function test_tutup_laporan_mengembalikan_kandidat_yang_diklaim(): void
+    {
+        $lost = Report::factory()->create(['user_id' => $this->owner->id, 'category_id' => $this->found->category_id]);
+        ReportMatch::create(['lost_report_id' => $lost->id, 'found_report_id' => $this->found->id, 'rule_score' => 80, 'score' => 80, 'distance_m' => 50, 'status' => 'claimed']);
+        Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'lost_report_id' => $lost->id]));
+
+        $this->actingAs($this->finder)->post("/reports/{$this->found->id}/close");
+
+        $this->assertDatabaseMissing('report_matches', ['lost_report_id' => $lost->id, 'status' => 'claimed']);
+    }
+
+    public function test_nama_pemilik_tidak_ikut_dicocokkan(): void
+    {
+        $this->found->update(['details' => ['owner_name' => 'Budi', 'id_number' => '0042', 'color_detail' => 'Gantungan merah']]);
+
+        $tokens = app(\App\Services\MatchService::class)->tokens($this->found->fresh());
+
+        $this->assertNotContains('budi', $tokens);
+        $this->assertNotContains('0042', $tokens);
+    }
 }

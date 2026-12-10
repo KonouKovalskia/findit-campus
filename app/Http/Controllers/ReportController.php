@@ -186,17 +186,11 @@ class ReportController extends Controller
     public function close(Report $report)
     {
         abort_unless(Auth::id() === $report->user_id || Auth::user()->isAdmin(), 403);
-        abort_unless($report->isOpen(), 403, 'Laporan ini sudah tidak aktif.');
 
         // Saat serah terima sedang berjalan, pelapor harus mengonfirmasi serah terima atau meminta bantuan admin
-        if (! Auth::user()->isAdmin() && $report->claims()->where('status', 'approved')->exists()) {
+        if (! app(ClaimFlow::class)->closeReport($report, 'Laporan ditutup oleh pelapor.', ! Auth::user()->isAdmin())) {
             return back()->with('error', 'Ada klaim yang sudah disetujui. Konfirmasi serah terima di halaman klaim, atau hubungi admin.');
         }
-
-        $report->statusReason = 'Laporan ditutup oleh pelapor.';
-        $report->update(['status' => 'closed']);
-        app(ClaimFlow::class)->cancelForClosedReport($report, 'Laporan ditutup oleh pelapor.');
-        $this->matcher->removeSuggestions($report);
 
         return back()->with('success', 'Laporan sudah ditutup dan tidak tampil lagi di peta.');
     }

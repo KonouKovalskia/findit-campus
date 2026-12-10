@@ -22,7 +22,7 @@ class Claim extends Model
 
     protected $fillable = [
         'report_id', 'user_id', 'lost_report_id', 'secret_answer', 'proof', 'proof_photo', 'status',
-        'admin_note', 'reviewed_by', 'reviewed_at', 'finder_confirmed_at', 'claimant_confirmed_at', 'returned_at',
+        'admin_note', 'auto_rejected', 'reviewed_by', 'reviewed_at', 'finder_confirmed_at', 'claimant_confirmed_at', 'returned_at',
     ];
 
     public ?string $statusReason = null;
@@ -36,6 +36,7 @@ class Claim extends Model
     {
         return [
             'reviewed_at' => 'datetime',
+            'auto_rejected' => 'boolean',
             'finder_confirmed_at' => 'datetime',
             'claimant_confirmed_at' => 'datetime',
             'returned_at' => 'datetime',
@@ -80,7 +81,7 @@ class Claim extends Model
 
     public function blocksReclaim(): bool
     {
-        return $this->status === 'rejected' && $this->admin_note !== self::AUTO_REJECT_NOTE;
+        return $this->status === 'rejected' && ! $this->auto_rejected;
     }
 
     public function isActive(): bool

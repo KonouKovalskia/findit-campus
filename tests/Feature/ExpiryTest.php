@@ -55,7 +55,7 @@ class ExpiryTest extends TestCase
     {
         $owner = User::factory()->create();
         $report = $this->oldReport(['type' => 'found', 'status' => 'in_claim']);
-        $claim = Claim::create(['report_id' => $report->id, 'user_id' => $owner->id, 'secret_answer' => 'Jawaban rahasia', 'proof' => 'Bukti kepemilikan yang cukup panjang.', 'status' => 'approved']);
+        $claim = Claim::create(['report_id' => $report->id, 'user_id' => $owner->id, 'secret_answer' => 'Jawaban rahasia', 'proof' => 'Bukti kepemilikan yang cukup panjang.']);
 
         $this->artisan('reports:expire');
 
@@ -131,5 +131,16 @@ class ExpiryTest extends TestCase
         $this->artisan('reports:expire');
 
         $this->assertDatabaseHas('alerts', ['user_id' => $report->user_id, 'type' => 'report_expired']);
+    }
+
+    public function test_serah_terima_berjalan_tidak_dikedaluwarsakan(): void
+    {
+        $report = $this->oldReport(['type' => 'found', 'status' => 'in_claim']);
+        $claim = Claim::create(['report_id' => $report->id, 'user_id' => User::factory()->create()->id, 'secret_answer' => 'Jawaban rahasia', 'proof' => 'Bukti kepemilikan yang cukup panjang.', 'status' => 'approved', 'finder_confirmed_at' => now()]);
+
+        $this->artisan('reports:expire');
+
+        $this->assertSame('in_claim', $report->fresh()->status);
+        $this->assertSame('approved', $claim->fresh()->status);
     }
 }

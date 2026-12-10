@@ -7,6 +7,7 @@ use App\Models\Claim;
 use App\Models\Report;
 use App\Models\ReportMatch;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 // Aturan perpindahan status klaim (PRD bagian 5.3) dipakai oleh controller pengguna dan admin
@@ -21,7 +22,7 @@ class ClaimFlow
             $report = Report::whereKey($claim->report_id)->lockForUpdate()->first();
             $claim->refresh();
 
-            if ($claim->status !== 'pending' || ! $report->isOpen()) {
+            if ($claim->status !== 'pending' || ! $report->isOpen() || $report->is_hidden) {
                 abort(409, 'Klaim ini sudah diputuskan atau laporannya sudah tidak aktif.');
             }
             if ($report->claims()->where('status', 'approved')->exists()) {
@@ -47,6 +48,7 @@ class ClaimFlow
                 $other->update([
                     'status' => 'rejected',
                     'admin_note' => Claim::AUTO_REJECT_NOTE,
+                    'auto_rejected' => true,
                     'reviewed_by' => $decider->id,
                     'reviewed_at' => now(),
                 ]);
@@ -76,16 +78,17 @@ class ClaimFlow
 
     public function revoke(Claim $claim, User $by, string $note, array $from): void
     {
+        $who = $by->id === $claim->report->user_id ? 'penemu' : 'admin';
+
         $this->move($claim, $from, [
             'status' => 'rejected',
             'admin_note' => $note,
             'reviewed_by' => $by->id,
             'reviewed_at' => now(),
-        ], $note);
+        ], $note, fn (Claim $c) => abort_if($who === 'penemu' && $c->claimant_confirmed_at, 409, 'Pengklaim sudah mengonfirmasi menerima barang, jadi persetujuan tidak bisa dibatalkan.'));
 
         $this->setMatchStatus($claim, 'dismissed');
 
-        $who = $by->id === $claim->report->user_id ? 'penemu' : 'admin';
         Alert::send($claim->user_id, 'claim_update', 'Klaim kamu dibatalkan '.$who, $note, route('claims.show', $claim));
         if ($who === 'admin') {
             Alert::send($claim->report->user_id, 'claim_update', 'Admin membatalkan klaim atas barang temuanmu', $note, route('claims.show', $claim));
@@ -94,7 +97,7 @@ class ClaimFlow
 
     public function cancel(Claim $claim): void
     {
-        $this->move($claim, ['pending', 'approved'], ['status' => 'cancelled']);
+        $this->move($claim, ['pending', 'approved'], ['status' => 'cancelled'], null, fn (Claim $c) => abort_if($c->finder_confirmed_at, 409, 'Penemu sudah menyerahkan barangnya. Konfirmasi penerimaan di halaman klaim.'));
         // Klaim dibatalkan pengklaim sendiri: kandidatnya dikembalikan ke daftar
         $this->setMatchStatus($claim, 'suggested');
         Alert::send($claim->report->user_id, 'claim_update', 'Pengklaim membatalkan klaimnya', $claim->report->title, route('claims.show', $claim));
@@ -103,9 +106,9 @@ class ClaimFlow
     public function confirmHandover(Claim $claim, string $side): bool
     {
         return DB::transaction(function () use ($claim, $side) {
-            Report::whereKey($claim->report_id)->lockForUpdate()->first();
+            $report = Report::whereKey($claim->report_id)->lockForUpdate()->first();
             $claim->refresh();
-            abort_unless($claim->status === 'approved', 409, 'Klaim ini sudah tidak dalam proses serah terima.');
+            abort_unless($claim->status === 'approved' && $report->isOpen(), 409, 'Klaim ini sudah tidak dalam proses serah terima.');
 
             $column = $side === 'finder' ? 'finder_confirmed_at' : 'claimant_confirmed_at';
             $claim->update([$column => $claim->{$column} ?? now()]);
@@ -124,12 +127,15 @@ class ClaimFlow
         });
     }
 
-    private function move(Claim $claim, array $from, array $changes, ?string $reason = null): void
+    private function move(Claim $claim, array $from, array $changes, ?string $reason = null, ?Closure $check = null): void
     {
-        DB::transaction(function () use ($claim, $from, $changes, $reason) {
+        DB::transaction(function () use ($claim, $from, $changes, $reason, $check) {
             $report = Report::whereKey($claim->report_id)->lockForUpdate()->first();
             $claim->refresh();
             abort_unless(in_array($claim->status, $from), 409, 'Klaim ini sudah diputuskan atau sudah selesai.');
+            if ($check) {
+                $check($claim);
+            }
 
             $claim->statusReason = $reason;
             $claim->update($changes);
@@ -176,8 +182,27 @@ class ClaimFlow
         foreach ($claims as $claim) {
             $claim->statusReason = $note;
             $claim->update(['status' => 'cancelled', 'admin_note' => $note]);
+            $this->setMatchStatus($claim, 'suggested');
             Alert::send($claim->user_id, 'claim_update', 'Klaim kamu dibatalkan', $note.' ('.$report->title.')', route('claims.show', $claim));
         }
+    }
+
+    public function closeReport(Report $report, string $reason, bool $refuseDuringHandover): bool
+    {
+        return DB::transaction(function () use ($report, $reason, $refuseDuringHandover) {
+            $locked = Report::whereKey($report->id)->lockForUpdate()->first();
+            abort_unless($locked->isOpen(), 403, 'Laporan ini sudah tidak aktif.');
+            if ($refuseDuringHandover && $locked->claims()->where('status', 'approved')->exists()) {
+                return false;
+            }
+
+            $locked->statusReason = $reason;
+            $locked->update(['status' => 'closed']);
+            $this->cancelForClosedReport($locked, $reason);
+            $this->matcher->removeSuggestions($locked);
+
+            return true;
+        });
     }
 
     // Laporan kembali Aktif bila tidak ada lagi klaim yang menunggu atau disetujui

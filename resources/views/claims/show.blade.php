@@ -117,7 +117,7 @@
             @endif
 
             <div class="d-flex flex-wrap gap-2 mt-3">
-                @if ($isClaimant && $claim->isActive())
+                @if ($isClaimant && $claim->isActive() && ! $claim->finder_confirmed_at)
                     <form method="POST" action="{{ route('claims.cancel', $claim) }}" data-confirm="Batalkan klaim ini?">
                         @csrf
                         <button class="btn btn-outline-danger btn-sm">Batalkan klaim</button>

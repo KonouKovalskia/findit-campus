@@ -61,14 +61,9 @@ class ReportController extends Controller
             : 'Laporan ditampilkan kembali.');
     }
 
-    public function close(Report $report, MatchService $matcher, ClaimFlow $flow)
+    public function close(Report $report, ClaimFlow $flow)
     {
-        abort_unless($report->isOpen(), 403, 'Laporan ini sudah tidak aktif.');
-
-        $report->statusReason = 'Laporan ditutup admin.';
-        $report->update(['status' => 'closed']);
-        $flow->cancelForClosedReport($report, 'Laporan ditutup admin.');
-        $matcher->removeSuggestions($report);
+        $flow->closeReport($report, 'Laporan ditutup admin.', false);
 
         return back()->with('success', 'Laporan ditutup.');
     }
