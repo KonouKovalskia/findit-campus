@@ -14,13 +14,15 @@ class Claim extends Model
         'returned' => 'Diserahkan',
     ];
 
+    public const AUTO_REJECT_NOTE = 'Barang ini sudah disetujui penemu untuk pengklaim lain.';
+
     protected $attributes = [
         'status' => 'pending',
     ];
 
     protected $fillable = [
         'report_id', 'user_id', 'lost_report_id', 'secret_answer', 'proof', 'proof_photo', 'status',
-        'admin_note', 'reviewed_by', 'reviewed_at', 'returned_at',
+        'admin_note', 'reviewed_by', 'reviewed_at', 'finder_confirmed_at', 'claimant_confirmed_at', 'returned_at',
     ];
 
     public ?string $statusReason = null;
@@ -34,6 +36,8 @@ class Claim extends Model
     {
         return [
             'reviewed_at' => 'datetime',
+            'finder_confirmed_at' => 'datetime',
+            'claimant_confirmed_at' => 'datetime',
             'returned_at' => 'datetime',
         ];
     }
@@ -66,12 +70,17 @@ class Claim extends Model
 
     public function getProofPhotoUrlAttribute(): ?string
     {
-        return $this->proof_photo ? asset('storage/'.$this->proof_photo) : null;
+        return $this->proof_photo ? route('claims.proofPhoto', $this) : null;
     }
 
     public function getStatusLabelAttribute(): string
     {
         return self::STATUSES[$this->status] ?? $this->status;
+    }
+
+    public function blocksReclaim(): bool
+    {
+        return $this->status === 'rejected' && $this->admin_note !== self::AUTO_REJECT_NOTE;
     }
 
     public function isActive(): bool

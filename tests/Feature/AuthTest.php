@@ -149,4 +149,17 @@ class AuthTest extends TestCase
 
         $this->post('/login', ['email' => 'orang99@student.telkomuniversity.ac.id', 'password' => 'salah'])->assertSessionHasErrors(['email' => 'Terlalu banyak percobaan masuk. Coba lagi dalam 1 menit.']);
     }
+
+    public function test_pesan_kunci_login_menyebut_sisa_menit(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('rahasia123')]);
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'salah']);
+        }
+
+        $this->travel(10)->minutes();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'rahasia123'])
+            ->assertSessionHasErrors(['email' => 'Terlalu banyak percobaan. Coba lagi dalam 5 menit.']);
+    }
 }

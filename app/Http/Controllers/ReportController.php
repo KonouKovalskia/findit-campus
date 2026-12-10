@@ -70,7 +70,6 @@ class ReportController extends Controller
             return back()->withInput()->with('error', 'Batas 10 laporan per hari sudah tercapai. Coba lagi besok.');
         }
 
-        $this->checkCaptcha($request);
         $validated = $this->validateReport($request);
         $validated['user_id'] = Auth::id();
 
@@ -247,6 +246,7 @@ class ReportController extends Controller
                 'foundMatches as lost_candidates' => fn ($q) => $q->shown(),
                 'lostMatches as found_candidates' => fn ($q) => $q->shown(),
                 'claims as pending_claims' => fn ($q) => $q->where('status', 'pending'),
+                'claims as handover_claims' => fn ($q) => $q->where('status', 'approved'),
             ])
             ->where('user_id', Auth::id())
             ->latest()
@@ -278,6 +278,7 @@ class ReportController extends Controller
             'brand' => 'nullable|string|max:40',
             'details' => 'nullable|array',
             'details.*' => 'nullable|string|max:60',
+            'details.id_number' => 'nullable|digits:4',
             'event_at' => 'required|date|before_or_equal:now|after_or_equal:'.now()->subDays(config('findit.reports.max_age_days'))->toDateString(),
             'location_note' => 'nullable|string|max:120',
             'lat' => 'required|numeric|between:-90,90',
@@ -285,7 +286,7 @@ class ReportController extends Controller
             'photos' => ($needsPhoto ? 'required' : 'nullable').'|array|max:3',
             'photos.*' => 'image|mimes:jpg,jpeg,png,webp|dimensions:max_width=6000,max_height=6000|max:'.config('findit.reports.photo_max_kb'),
             'secret_detail' => 'required_if:type,found|nullable|string|min:5|max:255',
-        ], [
+        ] + ($report ? [] : ['captcha' => 'required|in:'.session('report_captcha')]), [
             'event_at.before_or_equal' => 'Waktu kejadian tidak boleh di masa depan.',
             'event_at.after_or_equal' => 'Waktu kejadian paling lama 30 hari yang lalu.',
             'photos.required' => 'Foto wajib untuk laporan barang temuan.',
@@ -294,6 +295,9 @@ class ReportController extends Controller
             'secret_detail.required_if' => 'Ciri rahasia wajib diisi untuk barang temuan.',
             'lat.required' => 'Tentukan titik lokasi di peta.',
             'lng.required' => 'Tentukan titik lokasi di peta.',
+            'details.id_number.digits' => 'Tulis 4 digit terakhir saja.',
+            'captcha.required' => 'Jawab soal hitungan dulu.',
+            'captcha.in' => 'Jawaban hitungan salah, coba lagi.',
         ]);
 
         // Titik harus berada di area kampus (PRD aturan B5)
@@ -313,7 +317,10 @@ class ReportController extends Controller
             $validated['title'] = $this->autoTitle($validated['category_id'], $validated['campus_location_id'] ?? null);
         }
         $validated['details'] = $this->onlyKnownDetails($validated['details'] ?? [], Category::find($validated['category_id'])?->slug);
-        unset($validated['photos']);
+        unset($validated['photos'], $validated['captcha']);
+        if (! $report) {
+            session()->forget('report_captcha');
+        }
 
         return $validated;
     }
@@ -332,18 +339,6 @@ class ReportController extends Controller
         session(['report_captcha' => $a + $b]);
 
         return [$a, $b];
-    }
-
-    private function checkCaptcha(Request $request): void
-    {
-        $expected = session('report_captcha');
-        if ($expected !== null && (string) $request->input('captcha') === (string) $expected) {
-            session()->forget('report_captcha');
-
-            return;
-        }
-
-        back()->withInput()->withErrors(['captcha' => 'Jawaban hitungan salah, coba lagi.'])->throwResponse();
     }
 
     private function onlyKnownDetails(array $details, ?string $slug): ?array

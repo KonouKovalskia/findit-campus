@@ -51,7 +51,7 @@
                 @if ($report->color || $report->brand)
                     <div class="meta-item"><i class="bi bi-palette"></i><div><span class="label">Warna / merek</span>{{ collect([$report->color, $report->brand])->filter()->implode(' · ') }}</div></div>
                 @endif
-                @foreach (collect($report->details)->except($isOwner || Auth::user()?->isAdmin() ? [] : ['id_number']) as $key => $value)
+                @foreach (collect($report->details)->except($isOwner || Auth::user()?->isAdmin() ? [] : \App\Models\Report::PRIVATE_DETAILS) as $key => $value)
                     <div class="meta-item"><i class="bi bi-card-list"></i><div><span class="label">{{ config('findit.category_fields.'.$report->category->slug.'.'.$key, $key) }}</span>{{ $value }}</div></div>
                 @endforeach
             </div>
@@ -82,7 +82,7 @@
                         <a href="{{ route('claims.show', $myClaim) }}" class="btn btn-ink">Lihat klaim saya ({{ $myClaim->status_label }})</a>
                     @elseif ($hasApprovedClaim)
                         <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>Barang ini sedang dalam proses serah terima dengan pengklaim yang sudah disetujui penemu.</span></div>
-                    @elseif ($myClaim && $myClaim->status === 'rejected')
+                    @elseif ($myClaim && $myClaim->blocksReclaim())
                         <div class="secret-note"><i class="bi bi-x-circle"></i><span>Klaim kamu untuk barang ini sudah ditolak. Hubungi admin bila ada kekeliruan.</span></div>
                     @else
                         <a href="{{ route('claims.create', $report) }}" class="btn btn-brand py-2"><i class="bi bi-patch-check me-1"></i>Ajukan Klaim</a>

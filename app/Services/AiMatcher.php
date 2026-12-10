@@ -146,7 +146,7 @@ class AiMatcher
             $report->color ? 'Warna: '.$report->color : null,
             $report->brand ? 'Merek: '.$report->brand : null,
             'Deskripsi: '.$report->description,
-            ...collect($report->details ?? [])->map(fn ($value, $key) => $key.': '.$value)->values()->all(),
+            ...collect($report->details ?? [])->except(Report::PRIVATE_DETAILS)->map(fn ($value, $key) => $key.': '.$value)->values()->all(),
             'Waktu: '.$report->event_at->translatedFormat('d F Y H:i'),
             'Lokasi: '.$report->place_name,
         ]));

@@ -90,13 +90,21 @@ $(document).ready(function () {
     });
 
     function detectFromPhoto(file) {
+        const url = $('#photo').data('detect-url');
+        if (!url) {
+            $('#detect-status').text('Deteksi otomatis tidak tersedia, isi manual.');
+            return;
+        }
+        if ($.trim($('#title').val()) !== '' && $('input[name="category_id"]:checked').length) {
+            return;
+        }
         const data = new FormData();
         data.append('photo', file);
         $('#detect-sensitive').hide();
         $('#detect-status').text('Mendeteksi barang dari foto...');
 
         $.ajax({
-            url: $('#photo').data('detect-url'),
+            url: url,
             method: 'POST',
             data: data,
             processData: false,
@@ -113,7 +121,9 @@ $(document).ready(function () {
             fillIfEmpty('#title', d.title);
             fillIfEmpty('#color', d.color);
             fillIfEmpty('#brand', d.brand);
-            fillIfEmpty('#description', d.description);
+            if ($('input[name="type"]:checked').val() !== 'found') {
+                fillIfEmpty('#description', d.description);
+            }
             if (d.category_slug && !$('input[name="category_id"]:checked').length) {
                 $('input[name="category_id"][data-slug="' + d.category_slug + '"]').prop('checked', true).trigger('change');
                 markAi($('.category-chips').prev('.form-label'));

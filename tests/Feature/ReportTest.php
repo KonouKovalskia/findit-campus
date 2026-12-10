@@ -459,4 +459,29 @@ class ReportTest extends TestCase
 
         $this->get('/s/'.\Illuminate\Support\Str::random(32))->assertNotFound();
     }
+
+    public function test_captcha_salah_dilaporkan_bersama_error_lain(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->from('/reports/create')
+            ->post('/reports', $this->payload(['captcha' => 5, 'title' => '']))
+            ->assertSessionHasErrors(['captcha', 'title']);
+    }
+
+    public function test_nomor_identitas_hanya_4_digit(): void
+    {
+        $kartu = Category::create(['name' => 'Kartu', 'slug' => 'kartu-dokumen', 'icon' => 'person-vcard']);
+
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', $this->payload(['category_id' => $kartu->id, 'details' => ['id_number' => '1301234567']]))
+            ->assertSessionHasErrors(['details.id_number' => 'Tulis 4 digit terakhir saja.']);
+    }
+
+    public function test_ubah_laporan_menjelaskan_foto_lama_diganti(): void
+    {
+        $user = User::factory()->create();
+        $report = Report::factory()->create(['user_id' => $user->id, 'category_id' => $this->category->id]);
+
+        $this->actingAs($user)->get("/reports/{$report->id}/edit")->assertSee('Memilih foto baru akan mengganti semua foto lama.');
+    }
 }

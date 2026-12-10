@@ -123,4 +123,13 @@ class ExpiryTest extends TestCase
         $this->assertTrue($old->fresh()->expires_at->between(now()->addDays(7)->subMinute(), now()->addDays(7)->addMinute()));
         $this->assertTrue($recent->fresh()->expires_at->between(now()->addDays(25)->subMinute(), now()->addDays(25)->addMinute()));
     }
+
+    public function test_pelapor_diberi_tahu_saat_laporan_kedaluwarsa(): void
+    {
+        $report = $this->oldReport();
+
+        $this->artisan('reports:expire');
+
+        $this->assertDatabaseHas('alerts', ['user_id' => $report->user_id, 'type' => 'report_expired']);
+    }
 }

@@ -27,7 +27,7 @@ class AuthController extends Controller
         $key = 'login|'.strtolower($credentials['email']).'|'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 5)) {
             return back()->withInput($request->only('email'))
-                ->withErrors(['email' => 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.']);
+                ->withErrors(['email' => 'Terlalu banyak percobaan. Coba lagi dalam '.(int) ceil(RateLimiter::availableIn($key) / 60).' menit.']);
         }
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {

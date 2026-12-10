@@ -18,22 +18,17 @@ class PhotoService
     /**
      * @return array{photo: string, photo_thumb: string}
      */
-    public function store(UploadedFile|string $file): array
+    public function store(UploadedFile|string $file, string $disk = 'public'): array
     {
-        $path = $file instanceof UploadedFile ? $file->getRealPath() : $file;
-        $source = @imagecreatefromstring((string) file_get_contents($path));
-
-        if (! $source) {
-            throw new RuntimeException('Berkas bukan gambar yang valid.');
-        }
+        $source = $this->open($file);
 
         $name = now()->format('Ym').'/'.Str::random(24).'.jpg';
 
         $photo = $this->resize($source, self::MAX_SIDE);
         $thumb = $this->squareThumb($source, self::THUMB_SIDE);
 
-        Storage::disk('public')->put('reports/'.$name, $this->toJpeg($photo, 82));
-        Storage::disk('public')->put('reports/thumbs/'.$name, $this->toJpeg($thumb, 80));
+        Storage::disk($disk)->put('reports/'.$name, $this->toJpeg($photo, 82));
+        Storage::disk($disk)->put('reports/thumbs/'.$name, $this->toJpeg($thumb, 80));
 
         imagedestroy($source);
         imagedestroy($photo);
@@ -43,6 +38,29 @@ class PhotoService
             'photo' => 'reports/'.$name,
             'photo_thumb' => 'reports/thumbs/'.$name,
         ];
+    }
+
+    public function jpeg(UploadedFile $file, int $maxSide = 1024): string
+    {
+        $source = $this->open($file);
+        $photo = $this->resize($source, $maxSide);
+        $jpeg = $this->toJpeg($photo, 80);
+        imagedestroy($source);
+        imagedestroy($photo);
+
+        return $jpeg;
+    }
+
+    private function open(UploadedFile|string $file): \GdImage
+    {
+        $path = $file instanceof UploadedFile ? $file->getRealPath() : $file;
+        $source = @imagecreatefromstring((string) file_get_contents($path));
+
+        if (! $source) {
+            throw new RuntimeException('Berkas bukan gambar yang valid.');
+        }
+
+        return $source;
     }
 
     public function delete(?string ...$paths): void

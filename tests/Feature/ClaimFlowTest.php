@@ -175,7 +175,7 @@ class ClaimFlowTest extends TestCase
 
         $this->actingAs($this->admin)->post("/admin/claims/{$claim->id}/cancel", ['note' => 'Dilaporkan sebagai klaim palsu'])->assertRedirect();
 
-        $this->assertSame('cancelled', $claim->fresh()->status);
+        $this->assertSame('rejected', $claim->fresh()->status);
     }
 
     public function test_ciri_rahasia_hanya_untuk_penemu(): void
@@ -253,6 +253,10 @@ class ClaimFlowTest extends TestCase
         ]));
 
         $this->actingAs($this->finder)->post("/claims/{$claim->id}/returned")->assertRedirect();
+        $this->assertSame('approved', $claim->fresh()->status);
+        $this->actingAs($this->admin)->post("/claims/{$claim->id}/returned")->assertForbidden();
+
+        $this->actingAs($this->owner)->post("/claims/{$claim->id}/returned")->assertRedirect();
 
         $this->assertSame('returned', $claim->fresh()->status);
         $this->assertSame('resolved', $this->found->fresh()->status);
@@ -362,7 +366,7 @@ class ClaimFlowTest extends TestCase
         $kartu = Category::create(['name' => 'Kartu & Dokumen', 'slug' => 'kartu-dokumen', 'icon' => 'person-vcard']);
         $report = Report::factory()->found()->create(['user_id' => $this->finder->id, 'category_id' => $kartu->id, 'details' => ['owner_name' => 'Budi', 'id_number' => '0042']]);
 
-        $this->get("/reports/{$report->id}")->assertSee('Budi')->assertDontSee('0042');
+        $this->get("/reports/{$report->id}")->assertDontSee('Budi')->assertDontSee('0042');
         $this->actingAs($this->finder)->get("/reports/{$report->id}")->assertSee('0042');
     }
 
@@ -377,7 +381,7 @@ class ClaimFlowTest extends TestCase
 
     public function test_klaim_dengan_bukti_foto(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Storage::fake('local');
 
         $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload([
             'proof_photo' => \Illuminate\Http\UploadedFile::fake()->image('bukti.jpg'),
@@ -385,14 +389,17 @@ class ClaimFlowTest extends TestCase
 
         $claim = Claim::first();
         $this->assertNotNull($claim->proof_photo);
-        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($claim->proof_photo);
-        $this->actingAs($this->finder)->get("/claims/{$claim->id}")->assertSee($claim->proof_photo);
-        $this->actingAs($this->admin)->get("/admin/claims/{$claim->id}")->assertSee($claim->proof_photo);
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($claim->proof_photo);
+        $url = route('claims.proofPhoto', $claim);
+        $this->actingAs($this->finder)->get("/claims/{$claim->id}")->assertSee($url);
+        $this->actingAs($this->admin)->get("/admin/claims/{$claim->id}")->assertSee($url);
+        $this->actingAs($this->finder)->get($url)->assertOk();
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
     }
 
     public function test_bukti_foto_klaim_tidak_tampil_ke_publik(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Storage::fake('local');
         $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload([
             'proof_photo' => \Illuminate\Http\UploadedFile::fake()->image('bukti.jpg'),
         ]));
@@ -408,5 +415,84 @@ class ClaimFlowTest extends TestCase
         $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload([
             'proof_photo' => \Illuminate\Http\UploadedFile::fake()->create('bukti.pdf', 100, 'application/pdf'),
         ]))->assertSessionHasErrors('proof_photo');
+    }
+
+    public function test_penemu_bisa_membatalkan_persetujuan_dan_klaim_lain_bisa_diajukan_ulang(): void
+    {
+        $other = User::factory()->create();
+        $wrong = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $other->id]));
+        $real = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+        $this->actingAs($this->finder)->post("/claims/{$wrong->id}/approve");
+        $this->assertSame('rejected', $real->fresh()->status);
+
+        $this->actingAs($this->finder)->post("/claims/{$wrong->id}/revoke", ['revoke_note' => 'Tidak bisa menyebut isi dompet'])->assertRedirect();
+
+        $this->assertSame('rejected', $wrong->fresh()->status);
+        $this->assertSame('open', $this->found->fresh()->status);
+        $this->assertDatabaseHas('status_logs', ['kind' => 'claim', 'ref_id' => $wrong->id, 'from' => 'approved', 'to' => 'rejected', 'reason' => 'Tidak bisa menyebut isi dompet']);
+
+        $this->actingAs($this->owner)->get("/reports/{$this->found->id}")->assertSee('Ajukan Klaim');
+        $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload())->assertRedirect();
+        $this->assertSame(1, Claim::where('user_id', $this->owner->id)->where('status', 'pending')->count());
+
+        $this->actingAs($other)->post("/reports/{$this->found->id}/claims", $this->claimPayload());
+        $this->assertSame(0, Claim::where('user_id', $other->id)->where('status', 'pending')->count());
+    }
+
+    public function test_pembatalan_admin_memberi_tahu_penemu_dan_mencatat_alasan(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'status' => 'approved']));
+
+        $this->actingAs($this->admin)->post("/admin/claims/{$claim->id}/cancel", ['note' => 'Dilaporkan sebagai klaim palsu']);
+
+        $this->assertDatabaseHas('alerts', ['user_id' => $this->finder->id, 'title' => 'Admin membatalkan klaim atas barang temuanmu']);
+        $this->assertDatabaseHas('status_logs', ['kind' => 'claim', 'ref_id' => $claim->id, 'to' => 'rejected', 'user_id' => $this->admin->id, 'reason' => 'Dilaporkan sebagai klaim palsu']);
+    }
+
+    public function test_pengklaim_bisa_mundur_setelah_disetujui(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'status' => 'approved']));
+        $this->found->update(['status' => 'in_claim']);
+
+        $this->actingAs($this->owner)->post("/claims/{$claim->id}/cancel")->assertRedirect();
+
+        $this->assertSame('cancelled', $claim->fresh()->status);
+        $this->assertSame('open', $this->found->fresh()->status);
+        $this->assertDatabaseHas('alerts', ['user_id' => $this->finder->id, 'title' => 'Pengklaim membatalkan klaimnya']);
+    }
+
+    public function test_keputusan_dari_tab_kedua_dialihkan_dengan_pesan(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+        $this->actingAs($this->finder)->post("/claims/{$claim->id}/approve");
+
+        $this->actingAs($this->finder)->post("/claims/{$claim->id}/reject", ['note' => 'Ciri tidak sesuai'])
+            ->assertRedirect("/claims/{$claim->id}")
+            ->assertSessionHas('error');
+
+        $this->assertSame('approved', $claim->fresh()->status);
+    }
+
+    public function test_konfirmasi_serah_terima_memberi_tahu_pihak_lain(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'status' => 'approved']));
+
+        $this->actingAs($this->owner)->post("/claims/{$claim->id}/returned")->assertSessionHas('success');
+
+        $this->assertNotNull($claim->fresh()->claimant_confirmed_at);
+        $this->assertSame('approved', $claim->fresh()->status);
+        $this->assertDatabaseHas('alerts', ['user_id' => $this->finder->id, 'title' => 'Pengklaim sudah menerima barang']);
+        $this->actingAs($this->finder)->get("/claims/{$claim->id}")->assertSee('Saya sudah menyerahkan barang');
+    }
+
+    public function test_orang_lain_tidak_bisa_membuka_bukti_foto_tanpa_login(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload([
+            'proof_photo' => \Illuminate\Http\UploadedFile::fake()->image('bukti.jpg'),
+        ]));
+        auth()->logout();
+
+        $this->get(route('claims.proofPhoto', Claim::first()))->assertRedirect('/login');
     }
 }

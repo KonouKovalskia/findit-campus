@@ -100,20 +100,45 @@
                 </div>
             @endif
 
+            @if ($claim->status === 'approved' && ($isFinder || $isClaimant))
+                @php($myConfirm = $isFinder ? $claim->finder_confirmed_at : $claim->claimant_confirmed_at)
+                <div class="section-title mt-4"><i class="bi bi-bag-check"></i>Serah terima</div>
+                <p class="small-caption mb-2">Barang dianggap kembali setelah penemu dan pengklaim sama-sama mengonfirmasi.</p>
+                <ul class="list-unstyled small mb-3">
+                    <li><i class="bi bi-{{ $claim->finder_confirmed_at ? 'check-circle-fill text-success' : 'circle' }} me-1"></i>Penemu {{ $claim->finder_confirmed_at ? 'sudah menyerahkan' : 'belum mengonfirmasi' }}</li>
+                    <li><i class="bi bi-{{ $claim->claimant_confirmed_at ? 'check-circle-fill text-success' : 'circle' }} me-1"></i>Pengklaim {{ $claim->claimant_confirmed_at ? 'sudah menerima' : 'belum mengonfirmasi' }}</li>
+                </ul>
+                @if (! $myConfirm)
+                    <form method="POST" action="{{ route('claims.returned', $claim) }}" data-confirm="{{ $isFinder ? 'Barang sudah kamu serahkan ke pengklaim?' : 'Barang sudah kamu terima dari penemu?' }}">
+                        @csrf
+                        <button class="btn btn-found"><i class="bi bi-bag-check me-1"></i>{{ $isFinder ? 'Saya sudah menyerahkan barang' : 'Saya sudah menerima barang' }}</button>
+                    </form>
+                @endif
+            @endif
+
             <div class="d-flex flex-wrap gap-2 mt-3">
-                @if ($isClaimant && $claim->status === 'pending')
+                @if ($isClaimant && $claim->isActive())
                     <form method="POST" action="{{ route('claims.cancel', $claim) }}" data-confirm="Batalkan klaim ini?">
                         @csrf
                         <button class="btn btn-outline-danger btn-sm">Batalkan klaim</button>
                     </form>
                 @endif
-                @if ($claim->status === 'approved' && ($isFinder || Auth::user()->isAdmin()))
-                    <form method="POST" action="{{ route('claims.returned', $claim) }}" data-confirm="Konfirmasi barang sudah diserahkan ke pemiliknya?">
-                        @csrf
-                        <button class="btn btn-found"><i class="bi bi-bag-check me-1"></i>Konfirmasi Diserahkan</button>
-                    </form>
-                @endif
             </div>
+
+            @if ($isFinder && $claim->status === 'approved' && ! $claim->claimant_confirmed_at)
+                <details class="mt-3">
+                    <summary class="small-caption">Serah terima gagal atau salah orang?</summary>
+                    <form method="POST" action="{{ route('claims.revoke', $claim) }}" class="mt-2" data-confirm="Batalkan persetujuan? Barang akan bisa diklaim lagi oleh orang lain.">
+                        @csrf
+                        <label for="revoke-note" class="form-label required">Alasan</label>
+                        <input type="text" name="revoke_note" id="revoke-note" class="form-control mb-2 @error('revoke_note') is-invalid @enderror" maxlength="255" value="{{ old('revoke_note') }}" placeholder="Contoh: pengklaim tidak bisa menyebut isi dompet saat bertemu">
+                        @error('revoke_note')
+                            <div class="invalid-feedback mb-2">{{ $message }}</div>
+                        @enderror
+                        <button class="btn btn-outline-danger btn-sm">Batalkan persetujuan</button>
+                    </form>
+                </details>
+            @endif
         </div>
 
         {{-- Chat serah terima (AJAX) --}}

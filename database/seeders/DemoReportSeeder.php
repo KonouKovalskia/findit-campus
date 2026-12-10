@@ -113,9 +113,7 @@ class DemoReportSeeder extends Seeder
         }
 
         $flow = app(ClaimFlow::class);
-        $admin = User::where('role', 'admin')->first();
 
-        // Klaim menunggu keputusan penemu: Bagas mengklaim dompet temuan Nadia
         Claim::create([
             'report_id' => $created[4]->id,
             'user_id' => $u('bagas'),
@@ -133,7 +131,7 @@ class DemoReportSeeder extends Seeder
             'secret_answer' => 'Earcup kanan ada goresan, dan di bantalan ada tulisan NK pakai spidol.',
             'proof' => 'Headphone dibeli bulan Agustus, saya punya foto kotak dan nota pembeliannya.',
         ]);
-        $flow->approve($approved, $admin, 'Jawaban sesuai dengan ciri rahasia dari penemu.');
+        $flow->approve($approved, $created[8]->user, 'Jawaban sesuai dengan ciri rahasia yang saya catat.');
         ReportMatch::where('lost_report_id', $created[7]->id)
             ->where('found_report_id', $created[8]->id)
             ->update(['status' => 'claimed']);
@@ -151,7 +149,8 @@ class DemoReportSeeder extends Seeder
             'proof' => 'Kacamata minus 2, frame hitam, saya pakai setiap kuliah di KU1.',
         ]);
         $created[19]->update(['status' => 'in_claim']);
-        $flow->approve($returned, $admin);
-        $flow->markReturned($returned->fresh());
+        $flow->approve($returned, $created[19]->user);
+        $flow->confirmHandover($returned->fresh(), 'finder');
+        $flow->confirmHandover($returned->fresh(), 'claimant');
     }
 }

@@ -62,6 +62,7 @@ class Alert extends Model
             'claim_new' => 'inbox',
             'claim_update' => 'patch-check',
             'message' => 'chat-dots',
+            'report_expired' => 'hourglass-bottom',
             default => 'bell',
         };
     }

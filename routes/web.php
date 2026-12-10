@@ -64,6 +64,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/claims/{claim}/cancel', [ClaimController::class, 'cancel'])->name('claims.cancel');
     Route::post('/claims/{claim}/approve', [ClaimController::class, 'approve'])->name('claims.approve');
     Route::post('/claims/{claim}/reject', [ClaimController::class, 'reject'])->name('claims.reject');
+    Route::post('/claims/{claim}/revoke', [ClaimController::class, 'revoke'])->name('claims.revoke');
+    Route::get('/claims/{claim}/proof-photo', [ClaimController::class, 'proofPhoto'])->name('claims.proofPhoto');
     Route::post('/claims/{claim}/returned', [ClaimController::class, 'returned'])->name('claims.returned');
 
     // Chat serah terima (AJAX)

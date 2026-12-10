@@ -122,4 +122,22 @@ class PhotoDetectTest extends TestCase
         $this->assertStringNotContainsString('test-key-rahasia-123', $this->detect()->getContent());
         $this->actingAs($this->user)->get('/reports/create')->assertDontSee('test-key-rahasia-123');
     }
+
+    public function test_foto_dikirim_sebagai_jpeg_baru(): void
+    {
+        $this->fakeGemini($this->answer());
+
+        $this->actingAs($this->user)->withHeaders(['Accept' => 'application/json'])
+            ->post('/ajax/reports/detect', ['photo' => UploadedFile::fake()->image('kunci.png', 400, 300)])
+            ->assertOk();
+
+        Http::assertSent(fn ($request) => str_contains($request->body(), '"mimeType":"image\/jpeg"'));
+    }
+
+    public function test_form_tanpa_kunci_api_tidak_memanggil_deteksi(): void
+    {
+        config(['findit.ai.gemini.api_key' => '']);
+
+        $this->actingAs($this->user)->withSession(['report_captcha' => 7])->get('/reports/create')->assertDontSee('data-detect-url', false);
+    }
 }

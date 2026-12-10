@@ -83,6 +83,9 @@
                         @if ($report->pending_claims)
                             <div class="mt-1"><span class="status-badge s-pending">{{ $report->pending_claims }} klaim menunggu keputusanmu</span></div>
                         @endif
+                        @if ($report->handover_claims)
+                            <div class="mt-1"><span class="status-badge s-approved">Serah terima berjalan</span></div>
+                        @endif
                     </div>
                 </a>
                 @if ($report->canBeExtended())

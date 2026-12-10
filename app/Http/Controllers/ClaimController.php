@@ -9,8 +9,10 @@ use App\Models\ReportMatch;
 use App\Services\ClaimFlow;
 use App\Services\PhotoService;
 use Illuminate\Http\Request;
-use RuntimeException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 class ClaimController extends Controller
 {
@@ -54,8 +56,8 @@ class ClaimController extends Controller
         unset($validated['proof_photo']);
         if ($request->hasFile('proof_photo')) {
             try {
-                $stored = app(PhotoService::class)->store($request->file('proof_photo'));
-                app(PhotoService::class)->delete($stored['photo_thumb']);
+                $stored = app(PhotoService::class)->store($request->file('proof_photo'), 'local');
+                Storage::disk('local')->delete($stored['photo_thumb']);
                 $validated['proof_photo'] = $stored['photo'];
             } catch (RuntimeException $e) {
                 return back()->withInput()->withErrors(['proof_photo' => 'Foto tidak bisa dibaca. Coba foto lain dalam format JPG atau PNG.']);
@@ -64,11 +66,17 @@ class ClaimController extends Controller
 
         $validated['report_id'] = $report->id;
         $validated['user_id'] = Auth::id();
-        $claim = Claim::create($validated);
+        $claim = DB::transaction(function () use ($report, $validated) {
+            $locked = Report::whereKey($report->id)->lockForUpdate()->first();
+            abort_unless($locked->isOpen() && ! $locked->claims()->where('status', 'approved')->exists(), 409, 'Laporan ini sudah tidak bisa diklaim.');
 
-        if ($report->status === 'open') {
-            $report->update(['status' => 'in_claim']);
-        }
+            $claim = Claim::create($validated);
+            if ($locked->status === 'open') {
+                $locked->update(['status' => 'in_claim']);
+            }
+
+            return $claim;
+        });
 
         if ($claim->lost_report_id) {
             ReportMatch::where('lost_report_id', $claim->lost_report_id)
@@ -95,7 +103,7 @@ class ClaimController extends Controller
 
     public function cancel(Claim $claim)
     {
-        abort_unless($claim->user_id === Auth::id() && $claim->status === 'pending', 403);
+        abort_unless($claim->user_id === Auth::id() && $claim->isActive(), 403);
 
         $this->flow->cancel($claim);
 
@@ -104,7 +112,9 @@ class ClaimController extends Controller
 
     public function approve(Request $request, Claim $claim)
     {
-        $this->authorizeFinder($claim);
+        if ($response = $this->authorizeFinder($claim, 'pending')) {
+            return $response;
+        }
         $validated = $request->validate(['note' => 'nullable|string|max:255']);
 
         $this->flow->approve($claim, Auth::user(), $validated['note'] ?? null);
@@ -114,7 +124,9 @@ class ClaimController extends Controller
 
     public function reject(Request $request, Claim $claim)
     {
-        $this->authorizeFinder($claim);
+        if ($response = $this->authorizeFinder($claim, 'pending')) {
+            return $response;
+        }
         $validated = $request->validate(['note' => 'required|string|min:5|max:255'], [
             'note.required' => 'Alasan penolakan wajib diisi.',
             'note.min' => 'Alasan penolakan minimal 5 karakter.',
@@ -125,21 +137,58 @@ class ClaimController extends Controller
         return redirect()->route('claims.show', $claim);
     }
 
-    private function authorizeFinder(Claim $claim): void
+    public function revoke(Request $request, Claim $claim)
     {
-        abort_unless($claim->report->user_id === Auth::id(), 403, 'Hanya penemu barang yang bisa memutuskan klaim ini.');
-        abort_unless($claim->status === 'pending', 403, 'Klaim ini sudah diputuskan.');
+        if ($response = $this->authorizeFinder($claim, 'approved')) {
+            return $response;
+        }
+        $validated = $request->validate(['revoke_note' => 'required|string|min:5|max:255'], [
+            'revoke_note.required' => 'Alasan pembatalan wajib diisi.',
+            'revoke_note.min' => 'Alasan pembatalan minimal 5 karakter.',
+        ]);
+
+        $this->flow->revoke($claim, Auth::user(), $validated['revoke_note'], ['approved']);
+
+        return redirect()->route('claims.show', $claim)->with('success', 'Persetujuan dibatalkan. Barang kembali bisa diklaim.');
     }
 
-    // Penemu atau admin mengonfirmasi barang sudah diserahkan
+    private function authorizeFinder(Claim $claim, string $status)
+    {
+        abort_unless($claim->report->user_id === Auth::id(), 403, 'Hanya penemu barang yang bisa memutuskan klaim ini.');
+
+        if ($claim->status !== $status) {
+            return redirect()->route('claims.show', $claim)->with('error', 'Status klaim ini sudah berubah. Periksa lagi sebelum melanjutkan.');
+        }
+
+        return null;
+    }
+
     public function returned(Claim $claim)
     {
-        $user = Auth::user();
-        abort_unless($claim->status === 'approved' && ($claim->report->user_id === $user->id || $user->isAdmin()), 403);
+        $side = match (Auth::id()) {
+            $claim->report->user_id => 'finder',
+            $claim->user_id => 'claimant',
+            default => null,
+        };
+        abort_unless($side !== null, 403, 'Hanya penemu dan pengklaim yang bisa mengonfirmasi serah terima.');
 
-        $this->flow->markReturned($claim);
+        if ($claim->status !== 'approved') {
+            return redirect()->route('claims.show', $claim)->with('error', 'Klaim ini sudah tidak dalam proses serah terima.');
+        }
 
-        return back()->with('success', 'Serah terima tercatat. Laporan ditandai Selesai.');
+        $done = $this->flow->confirmHandover($claim, $side);
+
+        return back()->with('success', $done
+            ? 'Serah terima tercatat. Laporan ditandai Selesai.'
+            : 'Konfirmasimu tersimpan. Serah terima selesai setelah '.($side === 'finder' ? 'pengklaim' : 'penemu').' juga mengonfirmasi.');
+    }
+
+    public function proofPhoto(Claim $claim)
+    {
+        abort_unless($claim->canBeViewedBy(Auth::user()), 403);
+        abort_unless($claim->proof_photo && Storage::disk('local')->exists($claim->proof_photo), 404);
+
+        return Storage::disk('local')->response($claim->proof_photo);
     }
 
     // Aturan B9: hanya barang temuan aktif milik orang lain, satu klaim aktif per barang, maksimal 3 klaim menunggu
@@ -167,7 +216,7 @@ class ClaimController extends Controller
         }
 
         // Klaim yang pernah ditolak tidak bisa diulang, supaya ciri rahasia tidak bisa ditebak berkali-kali
-        if (Claim::where('report_id', $report->id)->where('user_id', $user->id)->where('status', 'rejected')->exists()) {
+        if (Claim::where('report_id', $report->id)->where('user_id', $user->id)->where('status', 'rejected')->get()->contains->blocksReclaim()) {
             return redirect()->route('reports.show', $report)->with('error', 'Klaim kamu untuk barang ini sudah pernah ditolak. Hubungi admin bila ada kekeliruan.');
         }
 

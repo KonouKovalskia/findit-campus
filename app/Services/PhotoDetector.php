@@ -12,7 +12,7 @@ class PhotoDetector
     private const SYSTEM = 'Kamu membantu mahasiswa mengisi laporan barang hilang atau temuan di kampus. '
         .'Lihat foto dan kenali barangnya dengan jujur. Jangan menyalin nomor kartu, nama, atau data pribadi yang terbaca.';
 
-    public function __construct(private GeminiClient $gemini) {}
+    public function __construct(private GeminiClient $gemini, private PhotoService $photos) {}
 
     public function detect(UploadedFile $photo): ?array
     {
@@ -28,7 +28,7 @@ class PhotoDetector
 
         try {
             $result = $this->gemini->generate([
-                ['image' => base64_encode((string) file_get_contents($photo->getRealPath())), 'mime' => $photo->getMimeType()],
+                ['image' => base64_encode($this->photos->jpeg($photo)), 'mime' => 'image/jpeg'],
                 ['text' => $task],
             ], $this->schema(), self::SYSTEM, config('findit.ai.detect_timeout'));
         } catch (Throwable $e) {

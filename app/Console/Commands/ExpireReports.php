@@ -2,10 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Alert;
 use App\Models\Report;
 use App\Services\ClaimFlow;
 use App\Services\MatchService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class ExpireReports extends Command
 {
@@ -15,16 +17,33 @@ class ExpireReports extends Command
 
     public function handle(ClaimFlow $flow, MatchService $matcher): int
     {
-        $reports = Report::whereIn('status', ['open', 'in_claim'])->where('expires_at', '<=', now())->get();
+        $ids = Report::whereIn('status', ['open', 'in_claim'])->where('expires_at', '<=', now())->pluck('id');
+        $count = 0;
 
-        foreach ($reports as $report) {
-            $flow->cancelForClosedReport($report, 'Laporan kedaluwarsa setelah 30 hari');
-            $report->statusReason = 'Otomatis setelah 30 hari';
-            $report->update(['status' => 'expired']);
+        foreach ($ids as $id) {
+            $report = DB::transaction(function () use ($id, $flow) {
+                $report = Report::whereKey($id)->lockForUpdate()->first();
+                if (! $report->isOpen() || $report->expires_at->isFuture()) {
+                    return null;
+                }
+
+                $flow->cancelForClosedReport($report, 'Laporan kedaluwarsa setelah 30 hari');
+                $report->statusReason = 'Otomatis setelah 30 hari';
+                $report->update(['status' => 'expired']);
+
+                return $report;
+            });
+
+            if (! $report) {
+                continue;
+            }
+
             $matcher->removeSuggestions($report);
+            Alert::send($report->user_id, 'report_expired', 'Laporanmu kedaluwarsa', '"'.$report->title.'" sudah 30 hari aktif. Perpanjang 30 hari lagi bila belum selesai.', route('reports.show', $report));
+            $count++;
         }
 
-        $this->info($reports->count().' laporan kedaluwarsa.');
+        $this->info($count.' laporan kedaluwarsa.');
 
         return self::SUCCESS;
     }

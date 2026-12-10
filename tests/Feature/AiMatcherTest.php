@@ -172,4 +172,15 @@ class AiMatcherTest extends TestCase
 
         Http::assertSent(fn (Request $request) => str_contains($request->body(), 'Redmi Note 13'));
     }
+
+    public function test_nama_dan_nomor_kartu_tidak_dikirim_ke_ai(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->geminiReply(80))]);
+        $this->lost->update(['details' => ['owner_name' => 'Budi Santoso', 'id_number' => '0042']]);
+        app(MatchService::class)->refreshFor($this->found);
+
+        app(AiMatcher::class)->scoreLostReport($this->lost);
+
+        Http::assertSent(fn (Request $request) => ! str_contains($request->body(), 'Budi Santoso') && ! str_contains($request->body(), '0042'));
+    }
 }

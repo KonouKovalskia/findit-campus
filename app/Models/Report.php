@@ -24,6 +24,8 @@ class Report extends Model
         'expired' => 'Kedaluwarsa',
     ];
 
+    public const PRIVATE_DETAILS = ['owner_name', 'id_number'];
+
     protected $fillable = [
         'user_id', 'category_id', 'campus_location_id', 'type', 'title', 'description',
         'color', 'brand', 'details', 'secret_detail', 'event_at', 'location_note', 'lat', 'lng',
