@@ -118,6 +118,11 @@ Usulan tambahan (disetujui pengguna 2026-12-10; temuan lain yang sejenis boleh i
 "Saya menemukan" untuk tamu; E2 "Skor aturan 80" jadi label "Sangat mirip / Mirip / Mungkin";
 E3 dan E4 dibatalkan setelah membaca kode: Tutup/Hapus sudah berupa tautan kecil, dan dua set filter adalah versi desktop dan HP yang tidak tampil bersamaan (uji lewat HTTP tidak melihat layout).
 
+- **Admin:** panel sudah cukup jelas (label bahasa Indonesia, dashboard ringkas, konfirmasi sebelum hapus).
+  Perbaikan (disetujui): A1 hapus teks teknis "Data dimuat dari JSON lewat jQuery DataTables"; A2 "Verifikasi
+  Klaim" jadi "Pantau Klaim" + filter bawaan Aktif (konsekuensi poin 6); A3 tombol Hapus kategori yang dipakai
+  laporan dinonaktifkan dengan alasan; A4 konfirmasi hapus menyebut nama kategori.
+
 ## Tes
 - Perbarui `ClaimFlowTest` (approve oleh penemu, bukan admin; non-penemu 403; admin tidak bisa approve).
 - `ReportTest`: captcha salah ditolak; laporan temuan tanpa judul/deskripsi diterima dan judul otomatis;

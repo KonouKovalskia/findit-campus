@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Fino's 7 feedback points plus persona fixes E1 and E2, shipped as one PR from `KonouKovalskia/findit-campus` to `hbtw25/findit-campus`.
+**Goal:** Fino's 7 feedback points plus persona fixes E1, E2 and admin fixes A1 to A4, shipped as one PR from `KonouKovalskia/findit-campus` to `hbtw25/findit-campus`.
 
 **Architecture:** Changes stay inside the existing Laravel resource pattern: `ReportController` (captcha, details, short found form), `ClaimController` + `ClaimFlow` (finder decides), Blade views, and one page JS file per page. One migration adds `reports.details` and makes `reports.description` nullable.
 
@@ -123,8 +123,28 @@
 - [ ] **Step 4: Run** all tests. Pass.
 - [ ] **Step 5: Commit** `feat: sambutan untuk tamu dan label kemiripan yang mudah dipahami`
 
-### Task 7: Check in the app, then open the PR
+### Task 7: Clearer admin panel (A1 to A4)
 
-- [ ] **Step 1:** Run `migrate:fresh --seed` on the scratchpad SQLite, start `php artisan serve --port=8765`, and walk through the three personas again over HTTP: Dimas claims, Rani approves, the guest sees the welcome. The captcha and the found form were already checked in the tests.
+**Files:** Modify `resources/views/admin/reports/index.blade.php:7`, `resources/views/layouts/admin.blade.php:17`, `resources/views/admin/claims/index.blade.php`, `app/Http/Controllers/Admin/ClaimController.php` (`data`, default filter), `resources/views/admin/categories/index.blade.php:34`. Test: `tests/Feature/ClaimFlowTest.php` (admin) and `tests/Feature/ReportTest.php`.
+
+**Interfaces:** Consumes Task 4 (admin claims are read-only plus `admin.claims.cancel`). The admin claims filter has a new value `active` (pending + approved) and becomes the default.
+
+- [ ] **Step 1: Failing tests.**
+  - `test_admin_laporan_tanpa_teks_teknis`: `get('/admin/reports')` `assertDontSee('DataTables')`.
+  - `test_menu_admin_klaim_bukan_verifikasi`: `get('/admin')` `assertSee('Pantau Klaim')` and `assertDontSee('Verifikasi Klaim')`.
+  - `test_filter_klaim_aktif_default`: `get('/admin/ajax/claims')` with no status returns only pending and approved claims.
+  - `test_hapus_kategori_terpakai_dinonaktifkan`: `get('/admin/categories')` `assertSee('Dipakai 2 laporan')` for Dompet.
+- [ ] **Step 2: Run** `--filter=admin`. FAIL.
+- [ ] **Step 3: Implement.** Copy changes:
+  - A1: the reports subtitle becomes "Sembunyikan laporan yang melanggar aturan, atau tutup laporan yang sudah tidak relevan."
+  - A2: the sidebar and page title become "Pantau Klaim", and the subtitle becomes "Penemu memutuskan klaim. Batalkan klaim bila ada laporan penyalahgunaan." The status select starts with "Aktif".
+  - A3: when `reports_count > 0`, render a disabled `btn` with `title="Dipakai {n} laporan"` and the text "Dipakai {n} laporan" instead of the delete form.
+  - A4: the confirm text becomes "Hapus kategori {name}?" (escape it with `e()` and `addslashes`).
+- [ ] **Step 4: Run** all tests. Pass.
+- [ ] **Step 5: Commit** `feat: panel admin lebih jelas setelah klaim diputuskan penemu`
+
+### Task 8: Check in the app, then open the PR
+
+- [ ] **Step 1:** Run `migrate:fresh --seed` on the scratchpad SQLite, start `php artisan serve --port=8765`, and walk through the four personas again over HTTP: Dimas claims, Rani approves, the guest sees the welcome, the admin views and cancels. The captcha and the found form were already checked in the tests.
 - [ ] **Step 2:** Run `php artisan test`. All pass, and the count is reported.
-- [ ] **Step 3:** `git push -u origin feat/ux-feedback-fino`, then `gh pr create --repo hbtw25/findit-campus --base main --head KonouKovalskia:feat/ux-feedback-fino`. The body maps each of Fino's points to its commit, lists E1 and E2, states that `docs/manual` was not updated, and notes that you need to run `php artisan migrate` after pulling. It ends with the Claude Code attribution line.
+- [ ] **Step 3:** `git push -u origin feat/ux-feedback-fino`, then `gh pr create --repo hbtw25/findit-campus --base main --head KonouKovalskia:feat/ux-feedback-fino`. The body maps each of Fino's points to its commit, lists E1, E2 and A1 to A4, states that `docs/manual` was not updated, and notes that you need to run `php artisan migrate` after pulling. It ends with the Claude Code attribution line.
