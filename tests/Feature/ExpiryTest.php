@@ -108,4 +108,19 @@ class ExpiryTest extends TestCase
 
         $this->assertTrue($events->contains(fn ($c) => str_contains($c, 'reports:expire')));
     }
+
+    public function test_laporan_lama_saat_migrasi_diberi_tenggang_7_hari(): void
+    {
+        $old = Report::factory()->create(['category_id' => $this->category->id]);
+        $recent = Report::factory()->create(['category_id' => $this->category->id]);
+        \Illuminate\Support\Facades\DB::table('reports')->where('id', $old->id)->update(['created_at' => now()->subDays(40)]);
+        \Illuminate\Support\Facades\DB::table('reports')->where('id', $recent->id)->update(['created_at' => now()->subDays(5)]);
+
+        $migration = require database_path('migrations/2026_12_11_000002_add_expiry_to_reports_table.php');
+        $migration->down();
+        $migration->up();
+
+        $this->assertTrue($old->fresh()->expires_at->between(now()->addDays(7)->subMinute(), now()->addDays(7)->addMinute()));
+        $this->assertTrue($recent->fresh()->expires_at->between(now()->addDays(25)->subMinute(), now()->addDays(25)->addMinute()));
+    }
 }

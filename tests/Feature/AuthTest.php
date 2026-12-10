@@ -140,4 +140,13 @@ class AuthTest extends TestCase
         $this->post('/login', ['email' => $user->email, 'password' => 'rahasia123']);
         $this->assertAuthenticatedAs($user);
     }
+
+    public function test_satu_ip_tidak_bisa_mencoba_banyak_akun_tanpa_batas(): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $this->post('/login', ['email' => "orang{$i}@student.telkomuniversity.ac.id", 'password' => 'salah']);
+        }
+
+        $this->post('/login', ['email' => 'orang99@student.telkomuniversity.ac.id', 'password' => 'salah'])->assertSessionHasErrors(['email' => 'Terlalu banyak percobaan masuk. Coba lagi dalam 1 menit.']);
+    }
 }

@@ -17,7 +17,7 @@ return new class extends Migration
 
         DB::table('reports')->orderBy('id')->each(function ($report) {
             DB::table('reports')->where('id', $report->id)->update([
-                'expires_at' => Carbon::parse($report->created_at)->addDays(30),
+                'expires_at' => max(Carbon::parse($report->created_at)->addDays(30), now()->addDays(7)),
             ]);
         });
     }

@@ -63,6 +63,8 @@ Jangan pernah commit `.env`: file ini berisi API key dan sudah ada di `.gitignor
 
 Laporan Aktif atau Proses Klaim berubah menjadi Kedaluwarsa 30 hari setelah dibuat. Klaim yang masih berjalan dibatalkan dan pengklaimnya diberi tahu. Pelapor bisa memperpanjang satu kali (30 hari lagi) dari halaman detail atau Laporan Saya.
 
+Laporan yang sudah lebih dari 23 hari saat migrasi dijalankan diberi tenggang 7 hari dulu, supaya tidak kedaluwarsa bersamaan.
+
 Pemeriksaan berjalan sekali sehari lewat penjadwal Laravel. Jalankan `php artisan schedule:work` di terminal kedua, atau jalankan `php artisan reports:expire` secara manual.
 
 ## Tes Otomatis
