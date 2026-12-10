@@ -21,12 +21,13 @@ Route::get('/', [MapController::class, 'index'])->name('map');
 Route::get('/ajax/map/reports', [MapController::class, 'reports'])->name('ajax.map.reports');
 Route::get('/ajax/campus-locations', [MapController::class, 'locations'])->name('ajax.locations');
 Route::get('/r/{code}', [ShareController::class, 'short'])->name('share.short');
+Route::get('/s/{token}', [ShareController::class, 'token'])->name('share.token');
 Route::get('/reports/{report}/poster', [ShareController::class, 'poster'])->name('reports.poster');
 
 // ---------- Autentikasi (Modul 13: Auth::attempt) ----------
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.attempt');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->name('register.store');
 });

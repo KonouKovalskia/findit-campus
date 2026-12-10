@@ -411,4 +411,52 @@ class ReportTest extends TestCase
             Storage::disk('public')->assertMissing($path);
         }
     }
+
+    public function test_waktu_kejadian_lebih_dari_30_hari_ditolak(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', $this->payload(['event_at' => now()->subDays(31)->format('Y-m-d H:i')]))
+            ->assertSessionHasErrors(['event_at' => 'Waktu kejadian paling lama 30 hari yang lalu.']);
+    }
+
+    public function test_filter_rentang_tanggal(): void
+    {
+        $inside = Report::factory()->create(['category_id' => $this->category->id, 'title' => 'Payung biru di KU3', 'event_at' => now()->subDays(5)]);
+        $outside = Report::factory()->create(['category_id' => $this->category->id, 'title' => 'Botol minum hijau', 'event_at' => now()->subDays(20)]);
+
+        $this->get('/reports?from='.now()->subDays(7)->toDateString().'&to='.now()->toDateString())
+            ->assertOk()->assertSee($inside->title)->assertDontSee($outside->title);
+
+        $this->getJson('/ajax/map/reports?from='.now()->subDays(25)->toDateString().'&to='.now()->subDays(10)->toDateString())
+            ->assertOk()->assertJsonFragment(['title' => $outside->title])->assertJsonMissing(['title' => $inside->title]);
+    }
+
+    public function test_rentang_tanggal_terbalik_ditolak(): void
+    {
+        $this->get('/reports?from='.now()->toDateString().'&to='.now()->subDays(3)->toDateString())
+            ->assertSessionHasErrors('to');
+    }
+
+    public function test_token_berbagi_32_karakter(): void
+    {
+        $report = Report::factory()->create(['category_id' => $this->category->id]);
+
+        $this->assertSame(32, strlen($report->share_token));
+        $this->assertStringEndsWith('/s/'.$report->share_token, $report->share_url);
+        $this->get('/s/'.$report->share_token)->assertRedirect(route('reports.show', $report));
+    }
+
+    public function test_kode_pendek_lama_tetap_berfungsi(): void
+    {
+        $report = Report::factory()->create(['category_id' => $this->category->id]);
+
+        $this->get('/r/'.$report->share_code)->assertRedirect(route('reports.show', $report));
+    }
+
+    public function test_token_acak_tidak_bisa_ditebak(): void
+    {
+        Report::factory()->create(['category_id' => $this->category->id]);
+
+        $this->get('/s/'.\Illuminate\Support\Str::random(32))->assertNotFound();
+    }
 }

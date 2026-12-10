@@ -15,6 +15,13 @@ class ShareController extends Controller
         return redirect()->route('reports.show', $report);
     }
 
+    public function token(string $token)
+    {
+        $report = Report::where('share_token', $token)->firstOrFail();
+
+        return redirect()->route('reports.show', $report);
+    }
+
     // Poster A5 siap cetak + gambar story 1080x1920
     public function poster(Report $report)
     {

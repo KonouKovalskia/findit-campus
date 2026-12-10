@@ -32,6 +32,8 @@ class ReportController extends Controller
             'category' => 'nullable|integer',
             'location' => 'nullable|integer',
             'days' => 'nullable|integer|in:7,30,90',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date|after_or_equal:from',
         ]);
 
         $reports = Report::with('category', 'campusLocation')
@@ -285,7 +287,7 @@ class ReportController extends Controller
             'secret_detail' => 'required_if:type,found|nullable|string|min:5|max:255',
         ], [
             'event_at.before_or_equal' => 'Waktu kejadian tidak boleh di masa depan.',
-            'event_at.after_or_equal' => 'Waktu kejadian paling lama 60 hari yang lalu.',
+            'event_at.after_or_equal' => 'Waktu kejadian paling lama 30 hari yang lalu.',
             'photos.required' => 'Foto wajib untuk laporan barang temuan.',
             'photos.max' => 'Maksimal 3 foto.',
             'photos.*.max' => 'Ukuran foto maksimal 2 MB.',

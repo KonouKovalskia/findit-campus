@@ -19,7 +19,7 @@ return [
 
     'reports' => [
         'max_per_day' => 10,
-        'max_age_days' => 60,
+        'max_age_days' => 30,
         'photo_max_kb' => 2048,
     ],
 

@@ -58,6 +58,17 @@
         <div class="col-12 col-lg-1 d-grid">
             <button class="btn btn-ink">Cari</button>
         </div>
+        <div class="col-6 col-lg-2">
+            <label for="from" class="form-label">Dari</label>
+            <input type="date" name="from" id="from" class="form-control @error('from') is-invalid @enderror" value="{{ $filters['from'] ?? '' }}" max="{{ now()->toDateString() }}">
+        </div>
+        <div class="col-6 col-lg-2">
+            <label for="to" class="form-label">Sampai</label>
+            <input type="date" name="to" id="to" class="form-control @error('to') is-invalid @enderror" value="{{ $filters['to'] ?? '' }}" max="{{ now()->toDateString() }}">
+        </div>
+        @error('to')
+            <div class="col-12 invalid-feedback d-block mt-0">Tanggal Sampai tidak boleh sebelum tanggal Dari.</div>
+        @enderror
     </div>
 </form>
 

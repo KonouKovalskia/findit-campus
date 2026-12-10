@@ -44,6 +44,15 @@
                             <option value="90">90 hari</option>
                         </select>
                     </div>
+                    <div class="col-6">
+                        <label for="map-from" class="small-caption">Dari</label>
+                        <input type="date" name="from" id="map-from" class="form-control form-control-sm" max="{{ now()->toDateString() }}">
+                    </div>
+                    <div class="col-6">
+                        <label for="map-to" class="small-caption">Sampai</label>
+                        <input type="date" name="to" id="map-to" class="form-control form-control-sm" max="{{ now()->toDateString() }}">
+                    </div>
+                    <div class="col-12 small text-danger" id="date-error" role="alert"></div>
                 </div>
             </form>
         </div>

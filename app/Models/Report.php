@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class Report extends Model
@@ -58,6 +59,7 @@ class Report extends Model
         static::saved(fn (Report $report) => StatusLog::track($report, 'report'));
         static::creating(function (Report $report) {
             $report->expires_at ??= now()->addDays(30);
+            $report->share_token ??= Str::random(32);
             if (empty($report->share_code)) {
                 do {
                     $code = Str::upper(Str::random(6));
@@ -117,6 +119,8 @@ class Report extends Model
             ->when($filters['category'] ?? null, fn ($q, $category) => $q->where('category_id', $category))
             ->when($filters['location'] ?? null, fn ($q, $location) => $q->where('campus_location_id', $location))
             ->when($filters['days'] ?? null, fn ($q, $days) => $q->where('event_at', '>=', now()->subDays((int) $days)))
+            ->when($filters['from'] ?? null, fn ($q, $from) => $q->where('event_at', '>=', Carbon::parse($from)->startOfDay()))
+            ->when($filters['to'] ?? null, fn ($q, $to) => $q->where('event_at', '<=', Carbon::parse($to)->endOfDay()))
             ->when($filters['q'] ?? null, function ($q, $keyword) {
                 $q->where(function ($q) use ($keyword) {
                     $q->where('title', 'like', "%{$keyword}%")
@@ -180,7 +184,7 @@ class Report extends Model
 
     public function getShareUrlAttribute(): string
     {
-        return route('share.short', $this->share_code);
+        return $this->share_token ? route('share.token', $this->share_token) : route('share.short', $this->share_code);
     }
 
     // Data ringkas untuk marker di Peta Global (dipakai di JSON AJAX)
