@@ -322,4 +322,13 @@ class ClaimFlowTest extends TestCase
 
         $this->actingAs($this->admin)->get('/admin/categories')->assertSee('Hapus kategori Payung?');
     }
+
+    public function test_setelah_penemu_memutuskan_hanya_satu_pesan(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+
+        $this->actingAs($this->finder)->followingRedirects()->post("/claims/{$claim->id}/approve")
+            ->assertSee('Klaim disetujui penemu.')
+            ->assertDontSee('Chat serah terima sudah terbuka.');
+    }
 }

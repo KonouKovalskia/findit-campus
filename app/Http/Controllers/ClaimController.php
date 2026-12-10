@@ -95,7 +95,7 @@ class ClaimController extends Controller
 
         $this->flow->approve($claim, Auth::user(), $validated['note'] ?? null);
 
-        return redirect()->route('claims.show', $claim)->with('success', 'Klaim disetujui. Chat serah terima sudah terbuka.');
+        return redirect()->route('claims.show', $claim);
     }
 
     public function reject(Request $request, Claim $claim)
@@ -108,7 +108,7 @@ class ClaimController extends Controller
 
         $this->flow->reject($claim, Auth::user(), $validated['note']);
 
-        return redirect()->route('claims.show', $claim)->with('success', 'Klaim ditolak dan pengklaim sudah diberi tahu.');
+        return redirect()->route('claims.show', $claim);
     }
 
     private function authorizeFinder(Claim $claim): void
