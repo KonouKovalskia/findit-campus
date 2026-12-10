@@ -57,7 +57,7 @@ class ReportController extends Controller
             'event_at' => now()->startOfMinute(),
         ]);
 
-        return view('reports.form', $this->formData($report, 'Buat Laporan', route('reports.store'), 'POST'));
+        return view('reports.form', $this->formData($report, 'Buat Laporan', route('reports.store'), 'POST') + ['captcha' => $this->newCaptcha()]);
     }
 
     public function store(Request $request)
@@ -67,6 +67,7 @@ class ReportController extends Controller
             return back()->withInput()->with('error', 'Batas 10 laporan per hari sudah tercapai. Coba lagi besok.');
         }
 
+        $this->checkCaptcha($request);
         $validated = $this->validateReport($request);
         $validated['user_id'] = Auth::id();
 
@@ -264,6 +265,27 @@ class ReportController extends Controller
         unset($validated['photo']);
 
         return $validated;
+    }
+
+    private function newCaptcha(): array
+    {
+        $a = random_int(1, 9);
+        $b = random_int(1, 9);
+        session(['report_captcha' => $a + $b]);
+
+        return [$a, $b];
+    }
+
+    private function checkCaptcha(Request $request): void
+    {
+        $expected = session('report_captcha');
+        if ($expected !== null && (string) $request->input('captcha') === (string) $expected) {
+            session()->forget('report_captcha');
+
+            return;
+        }
+
+        back()->withInput()->withErrors(['captcha' => 'Jawaban hitungan salah, coba lagi.'])->throwResponse();
     }
 
     private function onlyKnownDetails(array $details, ?string $slug): ?array

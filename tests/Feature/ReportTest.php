@@ -23,6 +23,7 @@ class ReportTest extends TestCase
         parent::setUp();
         Storage::fake('public');
         $this->category = Category::create(['name' => 'Kunci', 'slug' => 'kunci', 'icon' => 'key']);
+        $this->withSession(['report_captcha' => 7]);
     }
 
     private function payload(array $override = []): array
@@ -37,6 +38,7 @@ class ReportTest extends TestCase
             'event_at' => now()->subHours(3)->format('Y-m-d H:i'),
             'lat' => -6.97295,
             'lng' => 107.62951,
+            'captcha' => 7,
         ], $override);
     }
 
@@ -211,5 +213,37 @@ class ReportTest extends TestCase
         ]));
 
         $this->assertSame(['model' => 'A'], Report::first()->details);
+    }
+
+    public function test_captcha_salah_ditolak(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->from('/reports/create')
+            ->post('/reports', $this->payload(['captcha' => 5]))
+            ->assertSessionHasErrors('captcha')
+            ->assertSessionHasInput('title', 'Kunci motor Honda');
+
+        $this->assertDatabaseCount('reports', 0);
+    }
+
+    public function test_captcha_benar_diterima(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/reports', $this->payload());
+
+        $this->assertDatabaseCount('reports', 1);
+    }
+
+    public function test_captcha_tanpa_soal_ditolak(): void
+    {
+        $this->flushSession();
+
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', $this->payload())
+            ->assertSessionHasErrors('captcha');
+    }
+
+    public function test_halaman_buat_laporan_menampilkan_soal(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/reports/create')->assertSee('(cek anti spam)');
     }
 }

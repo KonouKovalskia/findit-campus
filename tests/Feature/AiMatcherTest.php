@@ -139,7 +139,8 @@ class AiMatcherTest extends TestCase
         $this->found->delete();
         Storage::fake('public');
 
-        $this->actingAs(User::factory()->create())->post('/reports', [
+        $this->actingAs(User::factory()->create())->withSession(['report_captcha' => 7])->post('/reports', [
+            'captcha' => 7,
             'type' => 'found',
             'title' => 'Kunci motor Honda gantungan boneka',
             'category_id' => Category::where('slug', 'kunci')->value('id'),

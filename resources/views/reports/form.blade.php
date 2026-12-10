@@ -166,6 +166,17 @@
                 </div>
             </div>
 
+            @if ($method === 'POST')
+                @php([$captchaA, $captchaB] = $captcha ?? [0, 0])
+                <div class="section-card">
+                    <label for="captcha" class="form-label required">Berapa {{ $captchaA }} + {{ $captchaB }}? (cek anti spam)</label>
+                    <input type="number" name="captcha" id="captcha" inputmode="numeric" class="form-control @error('captcha') is-invalid @enderror" style="max-width: 10rem" autocomplete="off">
+                    @error('captcha')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+            @endif
+
             <p class="small-caption mt-3"><i class="bi bi-info-circle me-1"></i>Deskripsi dan foto dapat diproses AI untuk pencocokan otomatis. Ciri rahasia tidak pernah dikirim ke AI.</p>
 
             <div class="form-actions mt-3 mb-5">
