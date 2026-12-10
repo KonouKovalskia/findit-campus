@@ -204,6 +204,18 @@ class ReportController extends Controller
         return back()->with('success', 'Ikut senang barangmu sudah ketemu! Laporan ditandai Selesai.');
     }
 
+    public function extend(Report $report)
+    {
+        $this->authorizeOwner($report);
+        abort_unless($report->canBeExtended(), 403, 'Laporan ini tidak bisa diperpanjang lagi.');
+
+        $report->statusReason = 'Diperpanjang 30 hari oleh pelapor';
+        $report->update(['status' => 'open', 'expires_at' => now()->addDays(30), 'extended_at' => now()]);
+        $this->runMatching($report);
+
+        return back()->with('success', 'Laporan aktif lagi sampai '.$report->expires_at->translatedFormat('d F Y').'.');
+    }
+
     public function mine(Request $request)
     {
         $reports = Report::with('category', 'campusLocation')

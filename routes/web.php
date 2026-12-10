@@ -40,6 +40,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/reports/{report}', [ReportController::class, 'update'])->name('reports.update');
     Route::delete('/reports/{report}', [ReportController::class, 'destroy'])->name('reports.destroy');
     Route::post('/reports/{report}/close', [ReportController::class, 'close'])->name('reports.close');
+    Route::post('/reports/{report}/extend', [ReportController::class, 'extend'])->name('reports.extend');
     Route::post('/reports/{report}/resolve', [ReportController::class, 'resolve'])->name('reports.resolve');
     Route::get('/my/reports', [ReportController::class, 'mine'])->name('reports.mine');
 

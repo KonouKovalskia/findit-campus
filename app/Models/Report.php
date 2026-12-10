@@ -20,12 +20,13 @@ class Report extends Model
         'in_claim' => 'Proses Klaim',
         'resolved' => 'Selesai',
         'closed' => 'Ditutup',
+        'expired' => 'Kedaluwarsa',
     ];
 
     protected $fillable = [
         'user_id', 'category_id', 'campus_location_id', 'type', 'title', 'description',
         'color', 'brand', 'details', 'secret_detail', 'event_at', 'location_note', 'lat', 'lng',
-        'photo', 'photo_thumb', 'status', 'is_hidden',
+        'photo', 'photo_thumb', 'status', 'is_hidden', 'expires_at', 'extended_at',
     ];
 
     // Nilai bawaan agar model yang baru dibuat langsung punya status yang sama dengan default database
@@ -47,6 +48,8 @@ class Report extends Model
             'lat' => 'float',
             'lng' => 'float',
             'is_hidden' => 'boolean',
+            'expires_at' => 'datetime',
+            'extended_at' => 'datetime',
         ];
     }
 
@@ -54,6 +57,7 @@ class Report extends Model
     {
         static::saved(fn (Report $report) => StatusLog::track($report, 'report'));
         static::creating(function (Report $report) {
+            $report->expires_at ??= now()->addDays(30);
             if (empty($report->share_code)) {
                 do {
                     $code = Str::upper(Str::random(6));
@@ -118,6 +122,11 @@ class Report extends Model
             });
 
         return $query;
+    }
+
+    public function canBeExtended(): bool
+    {
+        return $this->status === 'expired' && $this->extended_at === null;
     }
 
     public function isLost(): bool

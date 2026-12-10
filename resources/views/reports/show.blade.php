@@ -90,6 +90,16 @@
                 <div class="secret-note mt-3"><i class="bi bi-shield-lock"></i><span>Ciri rahasia barang ini hanya diketahui penemu dan admin, dan dipakai untuk mencocokkan jawaban pengklaim.</span></div>
             @endif
 
+            @if ($isOwner && $report->isOpen() && $report->expires_at)
+                <div class="small-caption mt-3">Aktif sampai {{ $report->expires_at->translatedFormat('d F Y') }}</div>
+            @endif
+            @if ($isOwner && $report->canBeExtended())
+                <form method="POST" action="{{ route('reports.extend', $report) }}" class="mt-3">
+                    @csrf
+                    <button class="btn btn-brand btn-sm">Perpanjang 30 hari</button>
+                </form>
+            @endif
+
             @if ($isOwner && $report->isOpen())
                 <div class="d-flex gap-3 mt-3 small">
                     <form method="POST" action="{{ route('reports.close', $report) }}" data-confirm="Tutup laporan ini? Laporan tidak akan tampil lagi di peta.">

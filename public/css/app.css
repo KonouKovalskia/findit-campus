@@ -171,7 +171,7 @@ a { text-decoration: none; }
 .status-badge.s-in_claim, .status-badge.s-pending { background: var(--lost-tint); color: var(--lost-text); }
 .status-badge.s-resolved, .status-badge.s-returned { background: var(--found-tint); color: var(--found-text); }
 .status-badge.s-rejected { background: #FBE9E7; color: var(--error); }
-.status-badge.s-closed, .status-badge.s-cancelled { background: #F1EFEB; color: var(--muted); }
+.status-badge.s-closed, .status-badge.s-cancelled, .status-badge.s-expired { background: #F1EFEB; color: var(--muted); }
 
 .report-card { display: block; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; height: 100%; transition: border-color .15s; }
 .report-card:hover { border-color: #CFC8BC; color: var(--ink); }

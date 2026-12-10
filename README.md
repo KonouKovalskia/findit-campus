@@ -59,6 +59,12 @@ Tanpa API key atau bila kuota gratis habis, aplikasi tetap berjalan normal memak
 
 Jangan pernah commit `.env`: file ini berisi API key dan sudah ada di `.gitignore`.
 
+### Kedaluwarsa otomatis
+
+Laporan Aktif atau Proses Klaim berubah menjadi Kedaluwarsa 30 hari setelah dibuat. Klaim yang masih berjalan dibatalkan dan pengklaimnya diberi tahu. Pelapor bisa memperpanjang satu kali (30 hari lagi) dari halaman detail atau Laporan Saya.
+
+Pemeriksaan berjalan sekali sehari lewat penjadwal Laravel. Jalankan `php artisan schedule:work` di terminal kedua, atau jalankan `php artisan reports:expire` secara manual.
+
 ## Tes Otomatis
 
 ```bash

@@ -71,6 +71,9 @@
                         <span class="status-badge s-{{ $report->status }}">{{ $report->status_label }}</span>
                         <div class="fw-bold mt-1 text-truncate">{{ $report->title }}</div>
                         <div class="small-caption">{{ $report->event_at->diffForHumans() }} · {{ $report->place_name }}</div>
+                        @if ($report->isOpen() && $report->expires_at)
+                            <div class="small-caption">Aktif sampai {{ $report->expires_at->translatedFormat('d F Y') }}</div>
+                        @endif
                     </div>
                     <div class="text-end small">
                         @php($candidates = $report->isLost() ? $report->lost_candidates : $report->found_candidates)
@@ -82,6 +85,12 @@
                         @endif
                     </div>
                 </a>
+                @if ($report->canBeExtended())
+                    <form method="POST" action="{{ route('reports.extend', $report) }}" class="mb-2">
+                        @csrf
+                        <button class="btn btn-brand btn-sm">Perpanjang 30 hari</button>
+                    </form>
+                @endif
             @empty
                 <div class="empty-state">
                     <i class="bi bi-inbox"></i>
