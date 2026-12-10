@@ -290,4 +290,36 @@ class ClaimFlowTest extends TestCase
     {
         $this->actingAs($this->finder)->get('/my/reports?tab=lost')->assertDontSee($this->found->title);
     }
+
+    public function test_admin_laporan_tanpa_teks_teknis(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/reports')->assertOk()->assertDontSee('DataTables');
+    }
+
+    public function test_menu_admin_klaim_bukan_verifikasi(): void
+    {
+        $this->actingAs($this->admin)->get('/admin')->assertSee('Pantau Klaim')->assertDontSee('Verifikasi Klaim');
+    }
+
+    public function test_filter_klaim_aktif_default(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/claims')
+            ->assertSee('<option value="Menunggu|Disetujui" selected>Aktif</option>', false);
+    }
+
+    public function test_hapus_kategori_terpakai_dinonaktifkan(): void
+    {
+        Report::factory()->count(1)->create(['category_id' => $this->found->category_id]);
+
+        $this->actingAs($this->admin)->get('/admin/categories')
+            ->assertSee('Dipakai 2 laporan')
+            ->assertDontSee("confirm('Yakin hapus?')", false);
+    }
+
+    public function test_konfirmasi_hapus_kategori_menyebut_nama(): void
+    {
+        Category::create(['name' => 'Payung', 'slug' => 'payung', 'icon' => 'umbrella']);
+
+        $this->actingAs($this->admin)->get('/admin/categories')->assertSee('Hapus kategori Payung?');
+    }
 }

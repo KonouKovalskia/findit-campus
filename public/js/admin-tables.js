@@ -79,13 +79,13 @@ $(document).ready(function () {
                 { data: 'created_at', render: text },
                 {
                     data: null, orderable: false, searchable: false, className: 'text-end',
-                    render: (d, t, r) => '<a href="' + r.url + '" class="btn btn-sm ' + (r.status === 'pending' ? 'btn-ink' : 'btn-outline-ink') + '">' + (r.status === 'pending' ? 'Tinjau' : 'Lihat') + '</a>',
+                    render: (d, t, r) => '<a href="' + r.url + '" class="btn btn-sm ' + 'btn-outline-ink">Lihat</a>',
                 },
             ],
         });
         const filter = $('#filter-claim-status');
-        table.column(3).search(filter.val());
-        filter.on('change', function () { table.column(3).search(this.value).draw(); });
+        table.column(3).search(filter.val(), true, false);
+        filter.on('change', function () { table.column(3).search(this.value, true, false).draw(); });
     }
 
     // ---------- Pengguna ----------
