@@ -59,12 +59,14 @@ class ClaimFlow
 
     public function reject(Claim $claim, User $decider, string $note): void
     {
-        $claim->update([
+        $changed = Claim::whereKey($claim->id)->where('status', 'pending')->update([
             'status' => 'rejected',
             'admin_note' => $note,
             'reviewed_by' => $decider->id,
             'reviewed_at' => now(),
         ]);
+        abort_if($changed === 0, 409, 'Klaim ini sudah diputuskan.');
+        $claim->refresh();
 
         $this->syncReportStatus($claim->report);
         // Barang ini terbukti bukan milik pengklaim, jadi kandidatnya tidak ditampilkan lagi
@@ -73,12 +75,12 @@ class ClaimFlow
         Alert::send($claim->user_id, 'claim_update', 'Klaim kamu ditolak', $note, route('claims.show', $claim));
     }
 
-    public function cancel(Claim $claim): void
+    public function cancel(Claim $claim, bool $byAdmin = false): void
     {
         $claim->update(['status' => 'cancelled']);
         $this->syncReportStatus($claim->report);
-        // Klaim dibatalkan pengklaim sendiri: kandidatnya dikembalikan ke daftar
-        $this->setMatchStatus($claim, 'suggested');
+        // Dibatalkan pengklaim: kandidat kembali ke daftar; dibatalkan admin karena sengketa: kandidat disembunyikan
+        $this->setMatchStatus($claim, $byAdmin ? 'dismissed' : 'suggested');
     }
 
     private function setMatchStatus(Claim $claim, string $status): void

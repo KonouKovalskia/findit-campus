@@ -331,4 +331,38 @@ class ClaimFlowTest extends TestCase
             ->assertSee('Klaim disetujui penemu.')
             ->assertDontSee('Chat serah terima sudah terbuka.');
     }
+
+    public function test_tolak_tidak_menimpa_klaim_yang_sudah_disetujui(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+        $stale = Claim::find($claim->id);
+        $claim->update(['status' => 'approved']);
+
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        try {
+            app(\App\Services\ClaimFlow::class)->reject($stale, $this->finder, 'Ciri tidak sesuai');
+        } finally {
+            $this->assertSame('approved', $claim->fresh()->status);
+        }
+    }
+
+    public function test_pembatalan_admin_menyembunyikan_kandidat(): void
+    {
+        $lost = Report::factory()->create(['user_id' => $this->owner->id, 'category_id' => $this->found->category_id]);
+        $match = ReportMatch::create(['lost_report_id' => $lost->id, 'found_report_id' => $this->found->id, 'rule_score' => 80, 'score' => 80, 'distance_m' => 50, 'status' => 'claimed']);
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'lost_report_id' => $lost->id]));
+
+        $this->actingAs($this->admin)->post("/admin/claims/{$claim->id}/cancel", ['note' => 'Klaim palsu dilaporkan']);
+
+        $this->assertSame('dismissed', $match->fresh()->status);
+    }
+
+    public function test_nomor_identitas_tidak_tampil_publik(): void
+    {
+        $kartu = Category::create(['name' => 'Kartu & Dokumen', 'slug' => 'kartu-dokumen', 'icon' => 'person-vcard']);
+        $report = Report::factory()->found()->create(['user_id' => $this->finder->id, 'category_id' => $kartu->id, 'details' => ['owner_name' => 'Budi', 'id_number' => '0042']]);
+
+        $this->get("/reports/{$report->id}")->assertSee('Budi')->assertDontSee('0042');
+        $this->actingAs($this->finder)->get("/reports/{$report->id}")->assertSee('0042');
+    }
 }

@@ -161,4 +161,15 @@ class AiMatcherTest extends TestCase
         // Foto ikut dikirim sebagai gambar supaya AI bisa membandingkan ciri fisik
         Http::assertSent(fn (Request $request) => str_contains($request->body(), '"inlineData"'));
     }
+
+    public function test_details_dikirim_ke_ai(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->geminiReply(80))]);
+        $this->lost->update(['details' => ['model' => 'Redmi Note 13']]);
+        app(MatchService::class)->refreshFor($this->found);
+
+        app(AiMatcher::class)->scoreLostReport($this->lost);
+
+        Http::assertSent(fn (Request $request) => str_contains($request->body(), 'Redmi Note 13'));
+    }
 }

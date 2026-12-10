@@ -59,7 +59,7 @@ class ClaimController extends Controller
             'note.required' => 'Alasan pembatalan wajib diisi.',
         ]);
 
-        $this->flow->cancel($claim);
+        $this->flow->cancel($claim, true);
         $claim->update(['admin_note' => $validated['note'], 'reviewed_by' => Auth::id(), 'reviewed_at' => now()]);
         Alert::send($claim->user_id, 'claim_update', 'Klaim kamu dibatalkan admin', $validated['note'], route('claims.show', $claim));
 

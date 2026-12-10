@@ -42,7 +42,7 @@
                 @if ($report->color || $report->brand)
                     <div class="meta-item"><i class="bi bi-palette"></i><div><span class="label">Warna / merek</span>{{ collect([$report->color, $report->brand])->filter()->implode(' · ') }}</div></div>
                 @endif
-                @foreach ($report->details ?? [] as $key => $value)
+                @foreach (collect($report->details)->except($isOwner || Auth::user()?->isAdmin() ? [] : ['id_number']) as $key => $value)
                     <div class="meta-item"><i class="bi bi-card-list"></i><div><span class="label">{{ config('findit.category_fields.'.$report->category->slug.'.'.$key, $key) }}</span>{{ $value }}</div></div>
                 @endforeach
             </div>
