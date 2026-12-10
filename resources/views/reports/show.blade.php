@@ -10,7 +10,7 @@
 <nav class="mb-3 small"><a href="{{ url()->previous() === url()->current() ? route('map') : url()->previous() }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Kembali</a></nav>
 
 <div class="row g-4">
-    <div class="col-lg-7">
+    <div class="col-lg-7 detail-media">
         <div class="detail-photo {{ $report->photo_url ? '' : 'is-empty' }}">
             @if ($report->photo_url)
                 <img src="{{ $report->photo_url }}" alt="{{ $report->title }}" id="detail-photo-main">
@@ -28,14 +28,14 @@
             </div>
         @endif
 
-        <div class="section-card mt-3">
+        <div class="section-card mt-3 detail-map">
             <div class="section-title"><i class="bi bi-geo-alt"></i>Lokasi {{ $report->isLost() ? 'terakhir terlihat' : 'ditemukan' }}</div>
             <div class="mini-map" id="mini-map"></div>
             <div class="small-caption mt-2">{{ $report->place_name }}@if ($report->location_note) · {{ $report->location_note }}@endif</div>
         </div>
     </div>
 
-    <div class="col-lg-5">
+    <div class="col-lg-5 detail-info">
         <div class="section-card">
             <div class="d-flex gap-2 flex-wrap mb-2">
                 @include('partials.type-label', ['type' => $report->type])
@@ -172,7 +172,7 @@
                     @if ($match->ai_reason)
                         <div class="match-reason">{{ $match->ai_reason }}</div>
                     @endif
-                    <div class="d-flex gap-2 mt-2">
+                    <div class="d-flex flex-wrap gap-2 mt-2">
                         @if ($report->isLost())
                             <a href="{{ route('claims.create', ['report' => $other, 'lost' => $report->id]) }}" class="btn btn-brand btn-sm">Ajukan klaim</a>
                         @endif

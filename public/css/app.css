@@ -324,12 +324,18 @@ a { text-decoration: none; }
 
 .match-card { display: flex; gap: .85rem; padding: .9rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .match-card + .match-card { margin-top: .75rem; }
-.score-pill { display: inline-flex; align-items: baseline; gap: .3rem; font-weight: 800; font-size: 18px; color: var(--ink); }
-.score-pill small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.score-pill { display: inline-flex; align-items: center; flex-shrink: 0; align-self: flex-start; white-space: nowrap; font-weight: 700; font-size: 12px; color: var(--ink-2); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: .15rem .55rem; }
 .score-bar { height: 6px; border-radius: 3px; background: #EFEBE5; overflow: hidden; margin: .3rem 0 .45rem; }
 .score-bar span { display: block; height: 100%; background: var(--found); border-radius: 3px; }
 .score-bar.mid span { background: var(--lost); }
 .match-reason { font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+@media (max-width: 991.98px) {
+    .detail-media { display: contents; }
+    .detail-media > * { order: 1; width: calc(100% - var(--bs-gutter-x)); margin-inline: calc(var(--bs-gutter-x) * .5); }
+    .detail-media > .detail-photo { margin-top: var(--bs-gutter-y); }
+    .detail-media > .detail-map { order: 3; margin-top: var(--bs-gutter-y) !important; }
+    .detail-info { order: 2; }
+}
 
 /* ---------- Form laporan ---------- */
 .type-choice { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }

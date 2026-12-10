@@ -41,7 +41,7 @@
                             @if ($match->ai_reason)
                                 <div class="match-reason mt-1">{{ $match->ai_reason }}</div>
                             @endif
-                            <div class="d-flex gap-2 mt-2">
+                            <div class="d-flex flex-wrap gap-2 mt-2">
                                 <a href="{{ route('claims.create', ['report' => $found, 'lost' => $lost->id]) }}" class="btn btn-brand btn-sm">Ajukan klaim</a>
                                 <a href="{{ route('reports.show', $found) }}" class="btn btn-outline-ink btn-sm">Lihat</a>
                                 <form method="POST" action="{{ route('matches.dismiss', $match) }}">

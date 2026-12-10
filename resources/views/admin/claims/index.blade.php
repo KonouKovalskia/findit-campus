@@ -18,17 +18,19 @@
             <option>Dibatalkan</option>
         </select>
     </div>
-    <table id="claims-table" class="table table-hover w-100" data-url="{{ route('admin.claims.data') }}">
-        <thead>
-            <tr>
-                <th>Barang</th>
-                <th>Pengklaim</th>
-                <th>NIM</th>
-                <th>Status</th>
-                <th>Diajukan</th>
-                <th class="text-end">Aksi</th>
-            </tr>
-        </thead>
-    </table>
+    <div class="table-responsive">
+        <table id="claims-table" class="table table-hover w-100" data-url="{{ route('admin.claims.data') }}">
+            <thead>
+                <tr>
+                    <th>Barang</th>
+                    <th>Pengklaim</th>
+                    <th>NIM</th>
+                    <th>Status</th>
+                    <th>Diajukan</th>
+                    <th class="text-end">Aksi</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
 </div>
 @endsection
