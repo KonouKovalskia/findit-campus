@@ -19,8 +19,8 @@ return [
 
     'reports' => [
         'max_per_day' => 10,
-        'max_age_days' => 60,
-        'photo_max_kb' => 4096,
+        'max_age_days' => 30,
+        'photo_max_kb' => 2048,
     ],
 
     'category_fields' => [
@@ -49,6 +49,7 @@ return [
     'ai' => [
         'providers' => array_values(array_filter(array_map('trim', explode(',', (string) env('AI_PROVIDERS', 'gemini'))))),
         'timeout' => 45,
+        'detect_timeout' => 10,
 
         // Google AI Studio, tier gratis
         'gemini' => [

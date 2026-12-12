@@ -21,7 +21,7 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('claims.store', $report) }}" class="section-card" novalidate>
+        <form method="POST" action="{{ route('claims.store', $report) }}" class="section-card" enctype="multipart/form-data" novalidate>
             @csrf
             <div class="mb-3">
                 <label for="secret_answer" class="form-label required">Sebutkan ciri khusus barang yang tidak terlihat di foto</label>
@@ -36,6 +36,14 @@
                 <textarea name="proof" id="proof" rows="3" class="form-control @error('proof') is-invalid @enderror"
                           placeholder="Ceritakan kapan dan di mana barang hilang, dan bukti yang bisa kamu tunjukkan saat serah terima.">{{ old('proof') }}</textarea>
                 @error('proof')
+                    <div class="invalid-feedback">{{ $message }}</div>
+                @enderror
+            </div>
+            <div class="mb-3">
+                <label for="proof_photo" class="form-label">Foto bukti (opsional)</label>
+                <input type="file" name="proof_photo" id="proof_photo" accept="image/jpeg,image/png,image/webp" class="form-control @error('proof_photo') is-invalid @enderror">
+                <div class="form-text">Contoh: foto kamu bersama barangnya, nota pembelian, atau kotaknya. Hanya penemu dan admin yang bisa melihat. JPG, PNG, atau WEBP, maksimal 2 MB.</div>
+                @error('proof_photo')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror
             </div>

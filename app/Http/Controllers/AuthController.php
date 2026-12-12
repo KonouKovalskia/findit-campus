@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -23,7 +24,15 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
+        $key = 'login|'.strtolower($credentials['email']).'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return back()->withInput($request->only('email'))
+                ->withErrors(['email' => 'Terlalu banyak percobaan. Coba lagi dalam '.(int) ceil(RateLimiter::availableIn($key) / 60).' menit.']);
+        }
+
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            RateLimiter::clear($key);
+
             if (! Auth::user()->is_active) {
                 Auth::logout();
 
@@ -36,6 +45,8 @@ class AuthController extends Controller
 
             return redirect()->intended($home)->with('success', 'Selamat datang, '.Auth::user()->short_name.'!');
         }
+
+        RateLimiter::hit($key, 900);
 
         return back()->withInput($request->only('email'))
             ->withErrors(['email' => 'Email atau kata sandi salah.']);

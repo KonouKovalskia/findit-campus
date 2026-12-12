@@ -60,7 +60,10 @@
                         @foreach ($fields as $key => $label)
                             <div class="col-md-6">
                                 <label for="details-{{ $slug }}-{{ $key }}" class="form-label">{{ $label }}</label>
-                                <input type="text" name="details[{{ $key }}]" id="details-{{ $slug }}-{{ $key }}" maxlength="60" class="form-control" value="{{ old('details.'.$key, $report->details[$key] ?? '') }}" disabled>
+                                <input type="text" name="details[{{ $key }}]" id="details-{{ $slug }}-{{ $key }}" maxlength="60" class="form-control @error('details.'.$key) is-invalid @enderror" value="{{ old('details.'.$key, $report->details[$key] ?? '') }}" disabled>
+                                @error('details.'.$key)
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
                             </div>
                         @endforeach
                     </div>
@@ -113,17 +116,18 @@
 
             <div class="section-card">
                 <div class="section-title">Foto barang <span class="small-caption fw-normal" id="photo-hint"></span></div>
-                <label class="upload-box @error('photo') border-danger @enderror" for="photo">
-                    <input type="file" name="photo" id="photo" accept="image/jpeg,image/png,image/webp">
+                <label class="upload-box @if ($errors->has('photos') || $errors->has('photos.*')) border-danger @endif" for="photo">
+                    <input type="file" name="photos[]" id="photo" accept="image/jpeg,image/png,image/webp" multiple @if (\App\Services\GeminiClient::enabled()) data-detect-url="{{ route('ajax.reports.detect') }}" @endif>
                     <img id="photo-preview" src="{{ $report->photo_url }}" alt="Pratinjau foto" @if (! $report->photo_url) style="display:none" @endif>
                     <div class="text-start">
-                        <div class="fw-bold"><i class="bi bi-camera me-1"></i><span id="photo-label">{{ $report->photo_url ? 'Ganti foto' : 'Pilih atau ambil foto' }}</span></div>
-                        <div class="small-caption">JPG, PNG, atau WEBP, maksimal 4 MB. Hindari memotret data pribadi seperti nomor KTM dengan jelas.</div>
+                        <div class="fw-bold"><i class="bi bi-camera me-1"></i><span id="photo-label">{{ $report->photo_url ? 'Ganti foto' : 'Pilih atau ambil 1 sampai 3 foto' }}</span></div>
+                        <div class="small-caption">1 sampai 3 foto JPG, PNG, atau WEBP, maksimal 2 MB per foto. Foto pertama jadi sampul.@if ($method === 'PUT') Memilih foto baru akan mengganti semua foto lama.@endif Hindari memotret data pribadi seperti nomor KTM dengan jelas.</div>
                     </div>
                 </label>
-                @error('photo')
-                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                @enderror
+                <div class="photo-previews mt-2" id="photo-previews"></div>
+                <div class="small-caption mt-2" id="detect-status" role="status"></div>
+                <div class="alert alert-warning small mt-2 mb-0" id="detect-sensitive" style="display:none">Foto tampak memuat kartu identitas atau kartu bank. Ganti foto atau tutupi data pribadinya.</div>
+                <div class="invalid-feedback d-block" id="photo-error">{{ $errors->first('photos') ?: $errors->first('photos.*') }}</div>
             </div>
 
             <div class="section-card">

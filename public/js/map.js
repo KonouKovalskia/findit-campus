@@ -1,6 +1,10 @@
 // Peta Global: marker foto ala peta Instagram di atas OpenStreetMap kampus
 $(document).ready(function () {
+    if (sessionStorage.getItem('findit-welcome-closed')) {
+        $('.guest-welcome').remove();
+    }
     $('[data-close-welcome]').on('click', function () {
+        sessionStorage.setItem('findit-welcome-closed', '1');
         $('.guest-welcome').remove();
     });
 
@@ -162,11 +166,20 @@ $(document).ready(function () {
         if (isMobile()) {
             data.type = $('input[name="m-type"]:checked').val();
         }
+        if (data.from || data.to) {
+            delete data.days;
+        }
         return data;
     }
 
     let firstLoad = true;
     function loadReports() {
+        const f = filters();
+        if (f.from && f.to && f.from > f.to) {
+            $('#date-error').text('Tanggal Sampai tidak boleh sebelum tanggal Dari.');
+            return;
+        }
+        $('#date-error').text('');
         $('#map-loading').show();
         $.ajax({
             type: 'GET',
@@ -214,7 +227,7 @@ $(document).ready(function () {
 
     // Filter berubah: muat ulang marker tanpa reload halaman
     let typingTimer;
-    $('#map-filter').on('change', 'select, input[type=radio]', loadReports);
+    $('#map-filter').on('change', 'select, input[type=radio], input[type=date]', loadReports);
     $('#map-filter').on('input', 'input[type=search]', function () {
         clearTimeout(typingTimer);
         typingTimer = setTimeout(loadReports, 400);

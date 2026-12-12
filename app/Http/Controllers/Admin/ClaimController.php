@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Alert;
 use App\Models\Claim;
 use App\Services\ClaimFlow;
 use Illuminate\Http\Request;
@@ -60,10 +59,8 @@ class ClaimController extends Controller
             'note.required' => 'Alasan pembatalan wajib diisi.',
         ]);
 
-        $this->flow->cancel($claim, true);
-        $claim->update(['admin_note' => $validated['note'], 'reviewed_by' => Auth::id(), 'reviewed_at' => now()]);
-        Alert::send($claim->user_id, 'claim_update', 'Klaim kamu dibatalkan admin', $validated['note'], route('claims.show', $claim));
+        $this->flow->revoke($claim, Auth::user(), $validated['note'], ['pending', 'approved']);
 
-        return redirect()->route('admin.claims.show', $claim)->with('success', 'Klaim dibatalkan dan pengklaim sudah diberi tahu.');
+        return redirect()->route('admin.claims.show', $claim)->with('success', 'Klaim dibatalkan. Pengklaim dan penemu sudah diberi tahu.');
     }
 }

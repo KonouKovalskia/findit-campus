@@ -171,7 +171,7 @@ a { text-decoration: none; }
 .status-badge.s-in_claim, .status-badge.s-pending { background: var(--lost-tint); color: var(--lost-text); }
 .status-badge.s-resolved, .status-badge.s-returned { background: var(--found-tint); color: var(--found-text); }
 .status-badge.s-rejected { background: #FBE9E7; color: var(--error); }
-.status-badge.s-closed, .status-badge.s-cancelled { background: #F1EFEB; color: var(--muted); }
+.status-badge.s-closed, .status-badge.s-cancelled, .status-badge.s-expired { background: #F1EFEB; color: var(--muted); }
 
 .report-card { display: block; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; height: 100%; transition: border-color .15s; }
 .report-card:hover { border-color: #CFC8BC; color: var(--ink); }
@@ -324,12 +324,18 @@ a { text-decoration: none; }
 
 .match-card { display: flex; gap: .85rem; padding: .9rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .match-card + .match-card { margin-top: .75rem; }
-.score-pill { display: inline-flex; align-items: baseline; gap: .3rem; font-weight: 800; font-size: 18px; color: var(--ink); }
-.score-pill small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.score-pill { display: inline-flex; align-items: center; flex-shrink: 0; align-self: flex-start; white-space: nowrap; font-weight: 700; font-size: 12px; color: var(--ink-2); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: .15rem .55rem; }
 .score-bar { height: 6px; border-radius: 3px; background: #EFEBE5; overflow: hidden; margin: .3rem 0 .45rem; }
 .score-bar span { display: block; height: 100%; background: var(--found); border-radius: 3px; }
 .score-bar.mid span { background: var(--lost); }
 .match-reason { font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+@media (max-width: 991.98px) {
+    .detail-media { display: contents; }
+    .detail-media > * { order: 1; width: calc(100% - var(--bs-gutter-x)); margin-inline: calc(var(--bs-gutter-x) * .5); }
+    .detail-media > .detail-photo { margin-top: var(--bs-gutter-y); }
+    .detail-media > .detail-map { order: 3; margin-top: var(--bs-gutter-y) !important; }
+    .detail-info { order: 2; }
+}
 
 /* ---------- Form laporan ---------- */
 .type-choice { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
@@ -441,3 +447,11 @@ div.dt-container .pagination .active > .page-link { background: var(--ink); bord
 .category-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .item-details > summary { cursor: pointer; color: var(--ink); }
 .guest-welcome { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .75rem; box-shadow: 0 1px 4px rgba(27, 31, 36, .12); }
+
+.photo-strip { display: flex; gap: 8px; }
+.photo-strip-item { width: 72px; height: 72px; padding: 0; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--paper); }
+.photo-strip-item.active { border-color: var(--ink); }
+.photo-strip-item img { width: 100%; height: 100%; object-fit: cover; }
+.photo-previews { display: flex; gap: 8px; flex-wrap: wrap; }
+.photo-previews img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.ai-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); color: var(--muted); }

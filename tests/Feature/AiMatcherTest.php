@@ -148,7 +148,7 @@ class AiMatcherTest extends TestCase
             'color' => 'Hitam',
             'brand' => 'Honda',
             'secret_detail' => 'Ada kunci loker nomor 17',
-            'photo' => UploadedFile::fake()->image('kunci.jpg', 900, 600),
+            'photos' => [UploadedFile::fake()->image('kunci.jpg', 900, 600)],
             'event_at' => now()->subHour()->format('Y-m-d H:i'),
             'lat' => -6.97295,
             'lng' => 107.62951,
@@ -171,5 +171,16 @@ class AiMatcherTest extends TestCase
         app(AiMatcher::class)->scoreLostReport($this->lost);
 
         Http::assertSent(fn (Request $request) => str_contains($request->body(), 'Redmi Note 13'));
+    }
+
+    public function test_nama_dan_nomor_kartu_tidak_dikirim_ke_ai(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->geminiReply(80))]);
+        $this->lost->update(['details' => ['owner_name' => 'Budi Santoso', 'id_number' => '0042']]);
+        app(MatchService::class)->refreshFor($this->found);
+
+        app(AiMatcher::class)->scoreLostReport($this->lost);
+
+        Http::assertSent(fn (Request $request) => ! str_contains($request->body(), 'Budi Santoso') && ! str_contains($request->body(), '0042'));
     }
 }

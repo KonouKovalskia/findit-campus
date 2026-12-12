@@ -71,14 +71,14 @@ class ReportTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->from('/reports/create')
             ->post('/reports', $this->payload(['type' => 'found']))
-            ->assertSessionHasErrors(['photo', 'secret_detail']);
+            ->assertSessionHasErrors(['photos', 'secret_detail']);
     }
 
     public function test_laporan_temuan_dengan_foto_membuat_thumbnail(): void
     {
         $this->actingAs(User::factory()->create())->post('/reports', $this->payload([
             'type' => 'found',
-            'photo' => UploadedFile::fake()->image('kunci.jpg', 900, 600),
+            'photos' => [UploadedFile::fake()->image('kunci.jpg', 900, 600)],
             'secret_detail' => 'Ada kunci loker nomor 17',
         ]))->assertRedirect();
 
@@ -122,7 +122,7 @@ class ReportTest extends TestCase
             'title' => 'Kunci motor Honda gantungan boneka',
             'lat' => -6.97240,
             'lng' => 107.62951,
-            'photo' => UploadedFile::fake()->image('kunci.jpg'),
+            'photos' => [UploadedFile::fake()->image('kunci.jpg')],
             'secret_detail' => 'Ada kunci loker nomor 17',
         ]));
 
@@ -164,10 +164,10 @@ class ReportTest extends TestCase
             ->from('/reports/create')
             ->post('/reports', $this->payload([
                 'type' => 'found',
-                'photo' => UploadedFile::fake()->image('besar.jpg', 6500, 100),
+                'photos' => [UploadedFile::fake()->image('besar.jpg', 6500, 100)],
                 'secret_detail' => 'Ada kunci loker nomor 17',
             ]))
-            ->assertSessionHasErrors('photo');
+            ->assertSessionHasErrors('photos.0');
     }
 
     public function test_admin_menampilkan_lagi_laporan_menghitung_ulang_kandidat(): void
@@ -255,7 +255,7 @@ class ReportTest extends TestCase
             'description' => '',
             'color' => '',
             'brand' => '',
-            'photo' => UploadedFile::fake()->image('kunci.jpg', 900, 600),
+            'photos' => [UploadedFile::fake()->image('kunci.jpg', 900, 600)],
             'secret_detail' => 'Ada kunci loker nomor 17',
         ], $override));
     }
@@ -323,7 +323,7 @@ class ReportTest extends TestCase
         $report = Report::first();
         $dompet = Category::create(['name' => 'Dompet', 'slug' => 'dompet', 'icon' => 'wallet2']);
 
-        $this->actingAs($user)->put("/reports/{$report->id}", $this->foundShort(['title' => $report->title, 'category_id' => $dompet->id, 'photo' => null]));
+        $this->actingAs($user)->put("/reports/{$report->id}", $this->foundShort(['title' => $report->title, 'category_id' => $dompet->id, 'photos' => null]));
 
         $this->assertSame('Dompet ditemukan di kampus', $report->fresh()->title);
     }
@@ -334,8 +334,154 @@ class ReportTest extends TestCase
         $this->actingAs($user)->post('/reports', $this->foundShort(['title' => 'Kunci motor Beat']));
         $report = Report::first();
 
-        $this->actingAs($user)->put("/reports/{$report->id}", $this->foundShort(['title' => 'Kunci motor Beat', 'photo' => null]));
+        $this->actingAs($user)->put("/reports/{$report->id}", $this->foundShort(['title' => 'Kunci motor Beat', 'photos' => null]));
 
         $this->assertSame('Kunci motor Beat', $report->fresh()->title);
+    }
+
+    public function test_tiga_foto_tersimpan_dan_foto_pertama_jadi_sampul(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/reports', $this->foundShort([
+            'photos' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg'), UploadedFile::fake()->image('c.jpg')],
+        ]))->assertRedirect();
+
+        $report = Report::first();
+        $photos = $report->photos;
+        $this->assertCount(3, $photos);
+        $this->assertSame([0, 1, 2], $photos->pluck('position')->all());
+        $this->assertSame($photos[0]->path, $report->photo);
+        $this->assertSame($photos[0]->thumb, $report->photo_thumb);
+        $this->get("/reports/{$report->id}")->assertSee($photos[2]->path);
+    }
+
+    public function test_empat_foto_ditolak(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/reports', $this->foundShort([
+            'photos' => array_map(fn ($i) => UploadedFile::fake()->image("f{$i}.jpg"), range(1, 4)),
+        ]))->assertSessionHasErrors('photos');
+
+        $this->assertDatabaseCount('reports', 0);
+    }
+
+    public function test_foto_lebih_dari_2mb_ditolak(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/reports', $this->foundShort([
+            'photos' => [UploadedFile::fake()->image('besar.jpg')->size(2100)],
+        ]))->assertSessionHasErrors('photos.0');
+    }
+
+    public function test_hapus_laporan_menghapus_semua_file_foto(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('/reports', $this->foundShort([
+            'photos' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
+        ]));
+        $report = Report::first();
+        $paths = $report->photos->flatMap(fn ($p) => [$p->path, $p->thumb])->all();
+
+        $this->actingAs($user)->delete("/reports/{$report->id}")->assertRedirect();
+
+        foreach ($paths as $path) {
+            Storage::disk('public')->assertMissing($path);
+        }
+        $this->assertDatabaseCount('report_photos', 0);
+    }
+
+    public function test_laporan_temuan_wajib_minimal_satu_foto(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/reports', $this->foundShort(['photos' => null]))
+            ->assertSessionHasErrors('photos');
+    }
+
+    public function test_ubah_foto_mengganti_semua_foto_lama(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('/reports', $this->foundShort([
+            'photos' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
+        ]));
+        $report = Report::first();
+        $old = $report->photos->pluck('path')->all();
+
+        $this->actingAs($user)->put("/reports/{$report->id}", $this->foundShort(['photos' => [UploadedFile::fake()->image('c.jpg')]]))->assertRedirect();
+
+        $report->refresh();
+        $this->assertCount(1, $report->photos);
+        $this->assertSame($report->photos[0]->path, $report->photo);
+        foreach ($old as $path) {
+            Storage::disk('public')->assertMissing($path);
+        }
+    }
+
+    public function test_waktu_kejadian_lebih_dari_30_hari_ditolak(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', $this->payload(['event_at' => now()->subDays(31)->format('Y-m-d H:i')]))
+            ->assertSessionHasErrors(['event_at' => 'Waktu kejadian paling lama 30 hari yang lalu.']);
+    }
+
+    public function test_filter_rentang_tanggal(): void
+    {
+        $inside = Report::factory()->create(['category_id' => $this->category->id, 'title' => 'Payung biru di KU3', 'event_at' => now()->subDays(5)]);
+        $outside = Report::factory()->create(['category_id' => $this->category->id, 'title' => 'Botol minum hijau', 'event_at' => now()->subDays(20)]);
+
+        $this->get('/reports?from='.now()->subDays(7)->toDateString().'&to='.now()->toDateString())
+            ->assertOk()->assertSee($inside->title)->assertDontSee($outside->title);
+
+        $this->getJson('/ajax/map/reports?from='.now()->subDays(25)->toDateString().'&to='.now()->subDays(10)->toDateString())
+            ->assertOk()->assertJsonFragment(['title' => $outside->title])->assertJsonMissing(['title' => $inside->title]);
+    }
+
+    public function test_rentang_tanggal_terbalik_ditolak(): void
+    {
+        $this->get('/reports?from='.now()->toDateString().'&to='.now()->subDays(3)->toDateString())
+            ->assertSessionHasErrors('to');
+    }
+
+    public function test_token_berbagi_32_karakter(): void
+    {
+        $report = Report::factory()->create(['category_id' => $this->category->id]);
+
+        $this->assertSame(32, strlen($report->share_token));
+        $this->assertStringEndsWith('/s/'.$report->share_token, $report->share_url);
+        $this->get('/s/'.$report->share_token)->assertRedirect(route('reports.show', $report));
+    }
+
+    public function test_kode_pendek_lama_tetap_berfungsi(): void
+    {
+        $report = Report::factory()->create(['category_id' => $this->category->id]);
+
+        $this->get('/r/'.$report->share_code)->assertRedirect(route('reports.show', $report));
+    }
+
+    public function test_token_acak_tidak_bisa_ditebak(): void
+    {
+        Report::factory()->create(['category_id' => $this->category->id]);
+
+        $this->get('/s/'.\Illuminate\Support\Str::random(32))->assertNotFound();
+    }
+
+    public function test_captcha_salah_dilaporkan_bersama_error_lain(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->from('/reports/create')
+            ->post('/reports', $this->payload(['captcha' => 5, 'title' => '']))
+            ->assertSessionHasErrors(['captcha', 'title']);
+    }
+
+    public function test_nomor_identitas_hanya_4_digit(): void
+    {
+        $kartu = Category::create(['name' => 'Kartu', 'slug' => 'kartu-dokumen', 'icon' => 'person-vcard']);
+
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', $this->payload(['category_id' => $kartu->id, 'details' => ['id_number' => '1301234567']]))
+            ->assertSessionHasErrors(['details.id_number' => 'Tulis 4 digit terakhir saja.']);
+    }
+
+    public function test_ubah_laporan_menjelaskan_foto_lama_diganti(): void
+    {
+        $user = User::factory()->create();
+        $report = Report::factory()->create(['user_id' => $user->id, 'category_id' => $this->category->id]);
+
+        $this->actingAs($user)->get("/reports/{$report->id}/edit")->assertSee('Memilih foto baru akan mengganti semua foto lama.');
     }
 }

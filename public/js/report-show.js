@@ -2,6 +2,12 @@
 $(document).ready(function () {
     const r = window.FINDIT_REPORT;
 
+    $('.photo-strip-item').on('click', function () {
+        $('#detail-photo-main').attr('src', $(this).data('src'));
+        $('.photo-strip-item').removeClass('active');
+        $(this).addClass('active');
+    });
+
     const map = L.map('mini-map', {
         zoomControl: false, dragging: !L.Browser.mobile, scrollWheelZoom: false,
     }).setView([r.lat, r.lng], 18);

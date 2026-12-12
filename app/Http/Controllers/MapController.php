@@ -28,6 +28,8 @@ class MapController extends Controller
             'type' => 'nullable|in:lost,found',
             'category' => 'nullable|integer',
             'days' => 'nullable|integer|in:7,30,90,365',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date|after_or_equal:from',
             'q' => 'nullable|string|max:60',
         ]);
 

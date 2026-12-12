@@ -10,6 +10,7 @@ use App\Models\Report;
 use App\Services\AiMatcher;
 use App\Services\ClaimFlow;
 use App\Services\MatchService;
+use App\Services\PhotoDetector;
 use App\Services\PhotoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,6 +32,8 @@ class ReportController extends Controller
             'category' => 'nullable|integer',
             'location' => 'nullable|integer',
             'days' => 'nullable|integer|in:7,30,90',
+            'from' => 'nullable|date',
+            'to' => 'nullable|date|after_or_equal:from',
         ]);
 
         $reports = Report::with('category', 'campusLocation')
@@ -67,15 +70,16 @@ class ReportController extends Controller
             return back()->withInput()->with('error', 'Batas 10 laporan per hari sudah tercapai. Coba lagi besok.');
         }
 
-        $this->checkCaptcha($request);
         $validated = $this->validateReport($request);
         $validated['user_id'] = Auth::id();
 
-        if ($request->hasFile('photo')) {
-            $validated = array_merge($validated, $this->storePhoto($request));
+        $stored = $this->storePhotos($request);
+        if ($stored) {
+            $validated += $stored[0];
         }
 
         $report = Report::create($validated);
+        $this->attachPhotos($report, $stored);
         $this->runMatching($report);
 
         return redirect()->route('reports.show', $report)
@@ -134,10 +138,12 @@ class ReportController extends Controller
         $request->merge(['type' => $report->type]);
         $validated = $this->validateReport($request, $report);
 
-        $oldPhoto = [$report->photo, $report->photo_thumb];
-        if ($request->hasFile('photo')) {
+        $oldPhotos = $report->photos()->get();
+        $oldCover = [$report->photo, $report->photo_thumb];
+        $stored = $this->storePhotos($request);
+        if ($stored) {
             // Foto baru disimpan dulu; foto lama baru dihapus setelah penyimpanan berhasil
-            $validated = array_merge($validated, $this->storePhoto($request));
+            $validated += $stored[0];
         }
 
         $report->fill($validated);
@@ -145,8 +151,10 @@ class ReportController extends Controller
         $typeChanged = $report->isDirty('type');
         $report->save();
 
-        if ($request->hasFile('photo')) {
-            $this->photos->delete(...$oldPhoto);
+        if ($stored) {
+            $report->photos()->delete();
+            $this->attachPhotos($report, $stored);
+            $this->photos->delete(...$oldCover, ...$oldPhotos->flatMap(fn ($p) => [$p->path, $p->thumb])->all());
         }
 
         // Jenis berubah (hilang <-> temuan): kandidat lama dari sisi sebelumnya tidak berlaku lagi
@@ -167,7 +175,8 @@ class ReportController extends Controller
             return back()->with('error', 'Laporan yang sudah pernah diklaim tidak bisa dihapus. Gunakan tombol Tutup.');
         }
 
-        $this->photos->delete($report->photo, $report->photo_thumb);
+        $files = $report->photos->flatMap(fn ($p) => [$p->path, $p->thumb])->all();
+        $this->photos->delete($report->photo, $report->photo_thumb, ...$files);
         $report->delete();
 
         return redirect()->route('reports.mine')->with('success', 'Laporan berhasil dihapus.');
@@ -177,16 +186,11 @@ class ReportController extends Controller
     public function close(Report $report)
     {
         abort_unless(Auth::id() === $report->user_id || Auth::user()->isAdmin(), 403);
-        abort_unless($report->isOpen(), 403, 'Laporan ini sudah tidak aktif.');
 
         // Saat serah terima sedang berjalan, pelapor harus mengonfirmasi serah terima atau meminta bantuan admin
-        if (! Auth::user()->isAdmin() && $report->claims()->where('status', 'approved')->exists()) {
+        if (! app(ClaimFlow::class)->closeReport($report, 'Laporan ditutup oleh pelapor.', ! Auth::user()->isAdmin())) {
             return back()->with('error', 'Ada klaim yang sudah disetujui. Konfirmasi serah terima di halaman klaim, atau hubungi admin.');
         }
-
-        $report->update(['status' => 'closed']);
-        app(ClaimFlow::class)->cancelForClosedReport($report, 'Laporan ditutup oleh pelapor.');
-        $this->matcher->removeSuggestions($report);
 
         return back()->with('success', 'Laporan sudah ditutup dan tidak tampil lagi di peta.');
     }
@@ -203,6 +207,32 @@ class ReportController extends Controller
         return back()->with('success', 'Ikut senang barangmu sudah ketemu! Laporan ditandai Selesai.');
     }
 
+    public function detect(Request $request, PhotoDetector $detector)
+    {
+        $request->validate([
+            'photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:'.config('findit.reports.photo_max_kb'),
+        ]);
+
+        $data = $detector->detect($request->file('photo'));
+        if (! $data) {
+            return response()->json(['ok' => false, 'message' => 'Deteksi otomatis gagal, isi manual.'], 200);
+        }
+
+        return response()->json(['ok' => true, 'data' => $data], 200);
+    }
+
+    public function extend(Report $report)
+    {
+        $this->authorizeOwner($report);
+        abort_unless($report->canBeExtended(), 403, 'Laporan ini tidak bisa diperpanjang lagi.');
+
+        $report->statusReason = 'Diperpanjang 30 hari oleh pelapor';
+        $report->update(['status' => 'open', 'expires_at' => now()->addDays(30), 'extended_at' => now()]);
+        $this->runMatching($report);
+
+        return back()->with('success', 'Laporan aktif lagi sampai '.$report->expires_at->translatedFormat('d F Y').'.');
+    }
+
     public function mine(Request $request)
     {
         $reports = Report::with('category', 'campusLocation')
@@ -210,6 +240,7 @@ class ReportController extends Controller
                 'foundMatches as lost_candidates' => fn ($q) => $q->shown(),
                 'lostMatches as found_candidates' => fn ($q) => $q->shown(),
                 'claims as pending_claims' => fn ($q) => $q->where('status', 'pending'),
+                'claims as handover_claims' => fn ($q) => $q->where('status', 'approved'),
             ])
             ->where('user_id', Auth::id())
             ->latest()
@@ -241,19 +272,26 @@ class ReportController extends Controller
             'brand' => 'nullable|string|max:40',
             'details' => 'nullable|array',
             'details.*' => 'nullable|string|max:60',
+            'details.id_number' => 'nullable|digits:4',
             'event_at' => 'required|date|before_or_equal:now|after_or_equal:'.now()->subDays(config('findit.reports.max_age_days'))->toDateString(),
             'location_note' => 'nullable|string|max:120',
             'lat' => 'required|numeric|between:-90,90',
             'lng' => 'required|numeric|between:-180,180',
-            'photo' => ($needsPhoto ? 'required' : 'nullable').'|image|mimes:jpg,jpeg,png,webp|dimensions:max_width=6000,max_height=6000|max:'.config('findit.reports.photo_max_kb'),
+            'photos' => ($needsPhoto ? 'required' : 'nullable').'|array|max:3',
+            'photos.*' => 'image|mimes:jpg,jpeg,png,webp|dimensions:max_width=6000,max_height=6000|max:'.config('findit.reports.photo_max_kb'),
             'secret_detail' => 'required_if:type,found|nullable|string|min:5|max:255',
-        ], [
+        ] + ($report ? [] : ['captcha' => 'required|in:'.session('report_captcha')]), [
             'event_at.before_or_equal' => 'Waktu kejadian tidak boleh di masa depan.',
-            'event_at.after_or_equal' => 'Waktu kejadian paling lama 60 hari yang lalu.',
-            'photo.required' => 'Foto wajib untuk laporan barang temuan.',
+            'event_at.after_or_equal' => 'Waktu kejadian paling lama 30 hari yang lalu.',
+            'photos.required' => 'Foto wajib untuk laporan barang temuan.',
+            'photos.max' => 'Maksimal 3 foto.',
+            'photos.*.max' => 'Ukuran foto maksimal 2 MB.',
             'secret_detail.required_if' => 'Ciri rahasia wajib diisi untuk barang temuan.',
             'lat.required' => 'Tentukan titik lokasi di peta.',
             'lng.required' => 'Tentukan titik lokasi di peta.',
+            'details.id_number.digits' => 'Tulis 4 digit terakhir saja.',
+            'captcha.required' => 'Jawab soal hitungan dulu.',
+            'captcha.in' => 'Jawaban hitungan salah, coba lagi.',
         ]);
 
         // Titik harus berada di area kampus (PRD aturan B5)
@@ -273,7 +311,10 @@ class ReportController extends Controller
             $validated['title'] = $this->autoTitle($validated['category_id'], $validated['campus_location_id'] ?? null);
         }
         $validated['details'] = $this->onlyKnownDetails($validated['details'] ?? [], Category::find($validated['category_id'])?->slug);
-        unset($validated['photo']);
+        unset($validated['photos'], $validated['captcha']);
+        if (! $report) {
+            session()->forget('report_captcha');
+        }
 
         return $validated;
     }
@@ -294,18 +335,6 @@ class ReportController extends Controller
         return [$a, $b];
     }
 
-    private function checkCaptcha(Request $request): void
-    {
-        $expected = session('report_captcha');
-        if ($expected !== null && (string) $request->input('captcha') === (string) $expected) {
-            session()->forget('report_captcha');
-
-            return;
-        }
-
-        back()->withInput()->withErrors(['captcha' => 'Jawaban hitungan salah, coba lagi.'])->throwResponse();
-    }
-
     private function onlyKnownDetails(array $details, ?string $slug): ?array
     {
         $known = array_keys(config('findit.category_fields.'.$slug, []));
@@ -315,12 +344,25 @@ class ReportController extends Controller
     }
 
     // Foto yang lolos validasi tapi rusak saat diproses GD dikembalikan sebagai pesan validasi, bukan error 500
-    private function storePhoto(Request $request): array
+    private function storePhotos(Request $request): array
     {
+        $stored = [];
         try {
-            return $this->photos->store($request->file('photo'));
+            foreach ($request->file('photos', []) as $file) {
+                $stored[] = $this->photos->store($file);
+            }
         } catch (RuntimeException $e) {
-            back()->withInput()->withErrors(['photo' => 'Foto tidak bisa dibaca. Coba foto lain dalam format JPG atau PNG.'])->throwResponse();
+            $this->photos->delete(...collect($stored)->flatten()->all());
+            back()->withInput()->withErrors(['photos' => 'Foto tidak bisa dibaca. Coba foto lain dalam format JPG atau PNG.'])->throwResponse();
+        }
+
+        return $stored;
+    }
+
+    private function attachPhotos(Report $report, array $stored): void
+    {
+        foreach ($stored as $i => $photo) {
+            $report->photos()->create(['path' => $photo['photo'], 'thumb' => $photo['photo_thumb'], 'position' => $i]);
         }
     }
 

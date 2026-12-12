@@ -31,6 +31,9 @@
             <div class="mt-3">
                 <div class="small-caption fw-bold">Bukti kepemilikan</div>
                 <p class="mb-0">{{ $claim->proof }}</p>
+                @if ($claim->proof_photo_url)
+                    <a href="{{ $claim->proof_photo_url }}" target="_blank" rel="noopener"><img src="{{ $claim->proof_photo_url }}" alt="Foto bukti kepemilikan" class="mt-2 rounded" style="max-width: 220px"></a>
+                @endif
             </div>
             @if ($claim->lostReport)
                 <div class="mt-3">
@@ -44,8 +47,8 @@
         @if (in_array($claim->status, ['pending', 'approved']))
             <div class="section-card">
                 <div class="section-title"><i class="bi bi-shield-exclamation"></i>Sengketa</div>
-                <p class="small-caption">Penemu yang memutuskan klaim. Batalkan hanya bila ada laporan penyalahgunaan.</p>
-                <form method="POST" action="{{ route('admin.claims.cancel', $claim) }}" data-confirm="Batalkan klaim ini? Pengklaim akan diberi tahu.">
+                <p class="small-caption">Penemu dan pengklaim menyelesaikan klaim sendiri. Batalkan hanya bila ada laporan penyalahgunaan. Klaim yang dibatalkan admin berstatus Ditolak.</p>
+                <form method="POST" action="{{ route('admin.claims.cancel', $claim) }}" data-confirm="Batalkan klaim ini? Pengklaim dan penemu akan diberi tahu.">
                     @csrf
                     <label for="cancel-note" class="form-label required">Alasan pembatalan</label>
                     <input type="text" name="note" id="cancel-note" class="form-control mb-2 @error('note') is-invalid @enderror" maxlength="255" value="{{ old('note') }}">
@@ -62,10 +65,7 @@
                 <p class="mb-1">{{ $claim->status_label }} oleh {{ $claim->reviewer?->name ?? 'sistem' }} {{ $claim->reviewed_at?->diffForHumans() }}.</p>
                 @if ($claim->admin_note)<p class="mb-0 text-muted">Catatan: {{ $claim->admin_note }}</p>@endif
                 @if ($claim->status === 'approved')
-                    <form method="POST" action="{{ route('claims.returned', $claim) }}" class="mt-3" data-confirm="Konfirmasi barang sudah diserahkan?">
-                        @csrf
-                        <button class="btn btn-found btn-sm"><i class="bi bi-bag-check me-1"></i>Konfirmasi Diserahkan</button>
-                    </form>
+                    <p class="mb-0 small-caption mt-2">Serah terima: penemu {{ $claim->finder_confirmed_at ? 'sudah' : 'belum' }} mengonfirmasi, pengklaim {{ $claim->claimant_confirmed_at ? 'sudah' : 'belum' }} mengonfirmasi.</p>
                 @endif
             </div>
         @endif

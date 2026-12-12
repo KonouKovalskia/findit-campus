@@ -36,6 +36,7 @@ class MessageController extends Controller
 
         // Setelah barang diserahkan, chat hanya bisa dibaca
         abort_unless($claim->status === 'approved', 403, 'Chat sudah ditutup karena serah terima selesai.');
+        abort_unless(in_array(Auth::id(), [$claim->user_id, $claim->report->user_id]), 403, 'Chat ini hanya untuk penemu dan pengklaim.');
 
         $validated = $request->validate([
             'body' => 'required|string|min:1|max:1000',

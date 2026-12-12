@@ -44,7 +44,7 @@
                     <div class="fw-bold text-truncate">{{ $claim->report->title }}</div>
                     <div class="small-caption">Diajukan {{ $claim->created_at->diffForHumans() }}</div>
                 </div>
-                <span class="status-badge s-{{ $claim->status }}">{{ $claim->status_label }}</span>
+                <span class="status-badge s-{{ $claim->status }}">{{ $claim->status === 'approved' ? 'Serah terima berjalan' : $claim->status_label }}</span>
             </a>
         @empty
             <div class="empty-state">
@@ -71,6 +71,9 @@
                         <span class="status-badge s-{{ $report->status }}">{{ $report->status_label }}</span>
                         <div class="fw-bold mt-1 text-truncate">{{ $report->title }}</div>
                         <div class="small-caption">{{ $report->event_at->diffForHumans() }} · {{ $report->place_name }}</div>
+                        @if ($report->isOpen() && $report->expires_at)
+                            <div class="small-caption">Aktif sampai {{ $report->expires_at->translatedFormat('d F Y') }}</div>
+                        @endif
                     </div>
                     <div class="text-end small">
                         @php($candidates = $report->isLost() ? $report->lost_candidates : $report->found_candidates)
@@ -80,8 +83,17 @@
                         @if ($report->pending_claims)
                             <div class="mt-1"><span class="status-badge s-pending">{{ $report->pending_claims }} klaim menunggu keputusanmu</span></div>
                         @endif
+                        @if ($report->handover_claims || $claims->where('lost_report_id', $report->id)->where('status', 'approved')->isNotEmpty())
+                            <div class="mt-1"><span class="status-badge s-approved">Serah terima berjalan</span></div>
+                        @endif
                     </div>
                 </a>
+                @if ($report->canBeExtended())
+                    <form method="POST" action="{{ route('reports.extend', $report) }}" class="mb-2">
+                        @csrf
+                        <button class="btn btn-brand btn-sm">Perpanjang 30 hari</button>
+                    </form>
+                @endif
             @empty
                 <div class="empty-state">
                     <i class="bi bi-inbox"></i>

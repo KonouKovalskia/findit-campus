@@ -7,7 +7,7 @@
     $steps = [
         ['label' => 'Diajukan', 'state' => 'done'],
         ['label' => 'Dicek penemu', 'state' => match ($claim->status) {
-            'pending' => 'current', 'rejected', 'cancelled' => 'fail', default => 'done',
+            'pending' => 'current', 'rejected' => 'fail', 'cancelled' => $claim->reviewed_at ? 'done' : '', default => 'done',
         }],
         ['label' => 'Diserahkan', 'state' => match ($claim->status) {
             'returned' => 'done', 'approved' => 'current', default => '',
@@ -17,7 +17,13 @@
 
 <div class="row justify-content-center">
     <div class="col-lg-9">
-        <nav class="mb-3 small"><a href="{{ route('reports.mine', ['tab' => $isFinder ? 'found' : 'claims']) }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>{{ $isFinder ? 'Barang temuan saya' : 'Klaim saya' }}</a></nav>
+        <nav class="mb-3 small">
+            @if ($isFinder || $isClaimant)
+                <a href="{{ route('reports.mine', ['tab' => $isFinder ? 'found' : 'claims']) }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>{{ $isFinder ? 'Barang temuan saya' : 'Klaim saya' }}</a>
+            @else
+                <a href="{{ route('admin.claims.show', $claim) }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Kelola klaim ini di halaman admin</a>
+            @endif
+        </nav>
 
         <div class="section-card">
             <div class="d-flex gap-3 align-items-center mb-3">
@@ -70,6 +76,9 @@
                 <div class="col-md-6">
                     <div class="small-caption fw-bold">Bukti kepemilikan</div>
                     <p class="mb-0">{{ $claim->proof }}</p>
+                    @if ($claim->proof_photo_url)
+                        <a href="{{ $claim->proof_photo_url }}" target="_blank" rel="noopener"><img src="{{ $claim->proof_photo_url }}" alt="Foto bukti kepemilikan" class="mt-2 rounded" style="max-width: 220px"></a>
+                    @endif
                 </div>
             </div>
 
@@ -97,20 +106,45 @@
                 </div>
             @endif
 
+            @if ($claim->status === 'approved' && ($isFinder || $isClaimant))
+                @php($myConfirm = $isFinder ? $claim->finder_confirmed_at : $claim->claimant_confirmed_at)
+                <div class="section-title mt-4"><i class="bi bi-bag-check"></i>Serah terima</div>
+                <p class="small-caption mb-2">Barang dianggap kembali setelah penemu dan pengklaim sama-sama mengonfirmasi.</p>
+                <ul class="list-unstyled small mb-3">
+                    <li><i class="bi bi-{{ $claim->finder_confirmed_at ? 'check-circle-fill text-success' : 'circle' }} me-1"></i>Penemu {{ $claim->finder_confirmed_at ? 'sudah menyerahkan' : 'belum mengonfirmasi' }}</li>
+                    <li><i class="bi bi-{{ $claim->claimant_confirmed_at ? 'check-circle-fill text-success' : 'circle' }} me-1"></i>Pengklaim {{ $claim->claimant_confirmed_at ? 'sudah menerima' : 'belum mengonfirmasi' }}</li>
+                </ul>
+                @if (! $myConfirm)
+                    <form method="POST" action="{{ route('claims.returned', $claim) }}" data-confirm="{{ $isFinder ? 'Barang sudah kamu serahkan ke pengklaim?' : 'Barang sudah kamu terima dari penemu?' }}">
+                        @csrf
+                        <button class="btn btn-found"><i class="bi bi-bag-check me-1"></i>{{ $isFinder ? 'Saya sudah menyerahkan barang' : 'Saya sudah menerima barang' }}</button>
+                    </form>
+                @endif
+            @endif
+
             <div class="d-flex flex-wrap gap-2 mt-3">
-                @if ($isClaimant && $claim->status === 'pending')
+                @if ($isClaimant && $claim->isActive() && ! $claim->finder_confirmed_at)
                     <form method="POST" action="{{ route('claims.cancel', $claim) }}" data-confirm="Batalkan klaim ini?">
                         @csrf
                         <button class="btn btn-outline-danger btn-sm">Batalkan klaim</button>
                     </form>
                 @endif
-                @if ($claim->status === 'approved' && ($isFinder || Auth::user()->isAdmin()))
-                    <form method="POST" action="{{ route('claims.returned', $claim) }}" data-confirm="Konfirmasi barang sudah diserahkan ke pemiliknya?">
-                        @csrf
-                        <button class="btn btn-found"><i class="bi bi-bag-check me-1"></i>Konfirmasi Diserahkan</button>
-                    </form>
-                @endif
             </div>
+
+            @if ($isFinder && $claim->status === 'approved' && ! $claim->claimant_confirmed_at)
+                <details class="mt-3">
+                    <summary class="small-caption">Serah terima gagal atau salah orang?</summary>
+                    <form method="POST" action="{{ route('claims.revoke', $claim) }}" class="mt-2" data-confirm="Batalkan persetujuan? Barang akan bisa diklaim lagi oleh orang lain.">
+                        @csrf
+                        <label for="revoke-note" class="form-label required">Alasan</label>
+                        <input type="text" name="revoke_note" id="revoke-note" class="form-control mb-2 @error('revoke_note') is-invalid @enderror" maxlength="255" value="{{ old('revoke_note') }}" placeholder="Contoh: pengklaim tidak bisa menyebut isi dompet saat bertemu">
+                        @error('revoke_note')
+                            <div class="invalid-feedback mb-2">{{ $message }}</div>
+                        @enderror
+                        <button class="btn btn-outline-danger btn-sm">Batalkan persetujuan</button>
+                    </form>
+                </details>
+            @endif
         </div>
 
         {{-- Chat serah terima (AJAX) --}}
@@ -120,11 +154,13 @@
                 <div class="chat-box" id="chat-box" aria-live="polite">
                     <div class="text-center small-caption" id="chat-empty">Belum ada pesan. Sapa dulu dan sepakati tempat bertemu.</div>
                 </div>
-                @if ($claim->status === 'approved')
+                @if ($claim->status === 'approved' && ($isFinder || $isClaimant))
                     <form class="chat-form" id="chat-form" autocomplete="off">
                         <input type="text" class="form-control" id="chat-input" maxlength="1000" placeholder="Tulis pesan…" aria-label="Tulis pesan">
                         <button class="btn btn-ink" aria-label="Kirim"><i class="bi bi-send"></i></button>
                     </form>
+                @elseif ($claim->status === 'approved')
+                    <div class="chat-form justify-content-center small-caption">Chat ini hanya untuk penemu dan pengklaim.</div>
                 @else
                     <div class="chat-form justify-content-center small-caption">Chat ditutup karena serah terima sudah selesai.</div>
                 @endif

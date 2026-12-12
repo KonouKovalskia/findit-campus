@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class Report extends Model
@@ -20,12 +21,15 @@ class Report extends Model
         'in_claim' => 'Proses Klaim',
         'resolved' => 'Selesai',
         'closed' => 'Ditutup',
+        'expired' => 'Kedaluwarsa',
     ];
+
+    public const PRIVATE_DETAILS = ['owner_name', 'id_number'];
 
     protected $fillable = [
         'user_id', 'category_id', 'campus_location_id', 'type', 'title', 'description',
         'color', 'brand', 'details', 'secret_detail', 'event_at', 'location_note', 'lat', 'lng',
-        'photo', 'photo_thumb', 'status', 'is_hidden',
+        'photo', 'photo_thumb', 'status', 'is_hidden', 'expires_at', 'extended_at',
     ];
 
     // Nilai bawaan agar model yang baru dibuat langsung punya status yang sama dengan default database
@@ -37,6 +41,8 @@ class Report extends Model
     // Ciri rahasia tidak boleh ikut terkirim saat model diubah ke JSON
     protected $hidden = ['secret_detail'];
 
+    public ?string $statusReason = null;
+
     protected function casts(): array
     {
         return [
@@ -45,12 +51,17 @@ class Report extends Model
             'lat' => 'float',
             'lng' => 'float',
             'is_hidden' => 'boolean',
+            'expires_at' => 'datetime',
+            'extended_at' => 'datetime',
         ];
     }
 
     protected static function booted(): void
     {
+        static::saved(fn (Report $report) => StatusLog::track($report, 'report'));
         static::creating(function (Report $report) {
+            $report->expires_at ??= now()->addDays(30);
+            $report->share_token ??= Str::random(32);
             if (empty($report->share_code)) {
                 do {
                     $code = Str::upper(Str::random(6));
@@ -73,6 +84,11 @@ class Report extends Model
     public function campusLocation()
     {
         return $this->belongsTo(CampusLocation::class);
+    }
+
+    public function photos()
+    {
+        return $this->hasMany(ReportPhoto::class)->orderBy('position');
     }
 
     public function claims()
@@ -105,6 +121,8 @@ class Report extends Model
             ->when($filters['category'] ?? null, fn ($q, $category) => $q->where('category_id', $category))
             ->when($filters['location'] ?? null, fn ($q, $location) => $q->where('campus_location_id', $location))
             ->when($filters['days'] ?? null, fn ($q, $days) => $q->where('event_at', '>=', now()->subDays((int) $days)))
+            ->when($filters['from'] ?? null, fn ($q, $from) => $q->where('event_at', '>=', Carbon::parse($from)->startOfDay()))
+            ->when($filters['to'] ?? null, fn ($q, $to) => $q->where('event_at', '<=', Carbon::parse($to)->endOfDay()))
             ->when($filters['q'] ?? null, function ($q, $keyword) {
                 $q->where(function ($q) use ($keyword) {
                     $q->where('title', 'like', "%{$keyword}%")
@@ -115,6 +133,11 @@ class Report extends Model
             });
 
         return $query;
+    }
+
+    public function canBeExtended(): bool
+    {
+        return $this->status === 'expired' && $this->extended_at === null;
     }
 
     public function isLost(): bool
@@ -163,7 +186,7 @@ class Report extends Model
 
     public function getShareUrlAttribute(): string
     {
-        return route('share.short', $this->share_code);
+        return $this->share_token ? route('share.token', $this->share_token) : route('share.short', $this->share_code);
     }
 
     // Data ringkas untuk marker di Peta Global (dipakai di JSON AJAX)

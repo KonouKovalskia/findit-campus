@@ -21,19 +21,21 @@
             <option>Ditutup</option>
         </select>
     </div>
-    <table id="reports-table" class="table table-hover w-100" data-url="{{ route('admin.reports.data') }}">
-        <thead>
-            <tr>
-                <th>Barang</th>
-                <th>Jenis</th>
-                <th>Kategori</th>
-                <th>Gedung</th>
-                <th>Pelapor</th>
-                <th>Status</th>
-                <th>Dibuat</th>
-                <th class="text-end">Aksi</th>
-            </tr>
-        </thead>
-    </table>
+    <div class="table-responsive">
+        <table id="reports-table" class="table table-hover w-100" data-url="{{ route('admin.reports.data') }}">
+            <thead>
+                <tr>
+                    <th>Barang</th>
+                    <th>Jenis</th>
+                    <th>Kategori</th>
+                    <th>Gedung</th>
+                    <th>Pelapor</th>
+                    <th>Status</th>
+                    <th>Dibuat</th>
+                    <th class="text-end">Aksi</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
 </div>
 @endsection

@@ -10,23 +10,32 @@
 <nav class="mb-3 small"><a href="{{ url()->previous() === url()->current() ? route('map') : url()->previous() }}" class="text-muted"><i class="bi bi-arrow-left me-1"></i>Kembali</a></nav>
 
 <div class="row g-4">
-    <div class="col-lg-7">
+    <div class="col-lg-7 detail-media">
         <div class="detail-photo {{ $report->photo_url ? '' : 'is-empty' }}">
             @if ($report->photo_url)
-                <img src="{{ $report->photo_url }}" alt="{{ $report->title }}">
+                <img src="{{ $report->photo_url }}" alt="{{ $report->title }}" id="detail-photo-main">
             @else
                 <div class="photo-empty {{ $report->type }}"><i class="bi bi-{{ $report->category->icon }}"></i></div>
             @endif
         </div>
+        @if ($report->photos->count() > 1)
+            <div class="photo-strip mt-2">
+                @foreach ($report->photos as $photo)
+                    <button type="button" class="photo-strip-item {{ $loop->first ? 'active' : '' }}" data-src="{{ $photo->url }}" aria-label="Foto {{ $loop->iteration }}">
+                        <img src="{{ $photo->thumb_url }}" alt="">
+                    </button>
+                @endforeach
+            </div>
+        @endif
 
-        <div class="section-card mt-3">
+        <div class="section-card mt-3 detail-map">
             <div class="section-title"><i class="bi bi-geo-alt"></i>Lokasi {{ $report->isLost() ? 'terakhir terlihat' : 'ditemukan' }}</div>
             <div class="mini-map" id="mini-map"></div>
             <div class="small-caption mt-2">{{ $report->place_name }}@if ($report->location_note) · {{ $report->location_note }}@endif</div>
         </div>
     </div>
 
-    <div class="col-lg-5">
+    <div class="col-lg-5 detail-info">
         <div class="section-card">
             <div class="d-flex gap-2 flex-wrap mb-2">
                 @include('partials.type-label', ['type' => $report->type])
@@ -42,7 +51,7 @@
                 @if ($report->color || $report->brand)
                     <div class="meta-item"><i class="bi bi-palette"></i><div><span class="label">Warna / merek</span>{{ collect([$report->color, $report->brand])->filter()->implode(' · ') }}</div></div>
                 @endif
-                @foreach (collect($report->details)->except($isOwner || Auth::user()?->isAdmin() ? [] : ['id_number']) as $key => $value)
+                @foreach (collect($report->details)->except($isOwner || Auth::user()?->isAdmin() ? [] : \App\Models\Report::PRIVATE_DETAILS) as $key => $value)
                     <div class="meta-item"><i class="bi bi-card-list"></i><div><span class="label">{{ config('findit.category_fields.'.$report->category->slug.'.'.$key, $key) }}</span>{{ $value }}</div></div>
                 @endforeach
             </div>
@@ -73,7 +82,7 @@
                         <a href="{{ route('claims.show', $myClaim) }}" class="btn btn-ink">Lihat klaim saya ({{ $myClaim->status_label }})</a>
                     @elseif ($hasApprovedClaim)
                         <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>Barang ini sedang dalam proses serah terima dengan pengklaim yang sudah disetujui penemu.</span></div>
-                    @elseif ($myClaim && $myClaim->status === 'rejected')
+                    @elseif ($myClaim && $myClaim->blocksReclaim())
                         <div class="secret-note"><i class="bi bi-x-circle"></i><span>Klaim kamu untuk barang ini sudah ditolak. Hubungi admin bila ada kekeliruan.</span></div>
                     @else
                         <a href="{{ route('claims.create', $report) }}" class="btn btn-brand py-2"><i class="bi bi-patch-check me-1"></i>Ajukan Klaim</a>
@@ -88,6 +97,16 @@
 
             @if ($report->isFound())
                 <div class="secret-note mt-3"><i class="bi bi-shield-lock"></i><span>Ciri rahasia barang ini hanya diketahui penemu dan admin, dan dipakai untuk mencocokkan jawaban pengklaim.</span></div>
+            @endif
+
+            @if ($isOwner && $report->isOpen() && $report->expires_at)
+                <div class="small-caption mt-3">Aktif sampai {{ $report->expires_at->translatedFormat('d F Y') }}</div>
+            @endif
+            @if ($isOwner && $report->canBeExtended())
+                <form method="POST" action="{{ route('reports.extend', $report) }}" class="mt-3">
+                    @csrf
+                    <button class="btn btn-brand btn-sm">Perpanjang 30 hari</button>
+                </form>
             @endif
 
             @if ($isOwner && $report->isOpen())
@@ -153,7 +172,7 @@
                     @if ($match->ai_reason)
                         <div class="match-reason">{{ $match->ai_reason }}</div>
                     @endif
-                    <div class="d-flex gap-2 mt-2">
+                    <div class="d-flex flex-wrap gap-2 mt-2">
                         @if ($report->isLost())
                             <a href="{{ route('claims.create', ['report' => $other, 'lost' => $report->id]) }}" class="btn btn-brand btn-sm">Ajukan klaim</a>
                         @endif

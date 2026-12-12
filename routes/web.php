@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\CampusLocationController as AdminCampusLocationController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\ClaimController as AdminClaimController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -20,12 +21,13 @@ Route::get('/', [MapController::class, 'index'])->name('map');
 Route::get('/ajax/map/reports', [MapController::class, 'reports'])->name('ajax.map.reports');
 Route::get('/ajax/campus-locations', [MapController::class, 'locations'])->name('ajax.locations');
 Route::get('/r/{code}', [ShareController::class, 'short'])->name('share.short');
+Route::get('/s/{token}', [ShareController::class, 'token'])->name('share.token');
 Route::get('/reports/{report}/poster', [ShareController::class, 'poster'])->name('reports.poster');
 
 // ---------- Autentikasi (Modul 13: Auth::attempt) ----------
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.attempt');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1')->name('login.attempt');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->name('register.store');
 });
@@ -40,6 +42,8 @@ Route::middleware('auth')->group(function () {
     Route::put('/reports/{report}', [ReportController::class, 'update'])->name('reports.update');
     Route::delete('/reports/{report}', [ReportController::class, 'destroy'])->name('reports.destroy');
     Route::post('/reports/{report}/close', [ReportController::class, 'close'])->name('reports.close');
+    Route::post('/ajax/reports/detect', [ReportController::class, 'detect'])->middleware('throttle:10,60')->name('ajax.reports.detect');
+    Route::post('/reports/{report}/extend', [ReportController::class, 'extend'])->name('reports.extend');
     Route::post('/reports/{report}/resolve', [ReportController::class, 'resolve'])->name('reports.resolve');
     Route::get('/my/reports', [ReportController::class, 'mine'])->name('reports.mine');
 
@@ -60,6 +64,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/claims/{claim}/cancel', [ClaimController::class, 'cancel'])->name('claims.cancel');
     Route::post('/claims/{claim}/approve', [ClaimController::class, 'approve'])->name('claims.approve');
     Route::post('/claims/{claim}/reject', [ClaimController::class, 'reject'])->name('claims.reject');
+    Route::post('/claims/{claim}/revoke', [ClaimController::class, 'revoke'])->name('claims.revoke');
+    Route::get('/claims/{claim}/proof-photo', [ClaimController::class, 'proofPhoto'])->name('claims.proofPhoto');
     Route::post('/claims/{claim}/returned', [ClaimController::class, 'returned'])->name('claims.returned');
 
     // Chat serah terima (AJAX)
@@ -87,4 +93,5 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     Route::post('/users/{user}/toggle-active', [AdminUserController::class, 'toggleActive'])->name('users.toggleActive');
 
     Route::resource('categories', AdminCategoryController::class)->except('show');
+    Route::resource('locations', AdminCampusLocationController::class)->except('show');
 });

@@ -106,4 +106,60 @@ class AuthTest extends TestCase
         $this->actingAs(User::factory()->create())->get('/admin')->assertForbidden();
         $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertOk();
     }
+
+    public function test_login_dikunci_15_menit_setelah_5_gagal(): void
+    {
+        $user = User::factory()->create(['email' => 'budi@student.telkomuniversity.ac.id', 'password' => Hash::make('rahasia123')]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'salah'])->assertSessionHasErrors('email');
+        }
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'rahasia123'])
+            ->assertSessionHasErrors(['email' => 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.']);
+        $this->assertGuest();
+
+        $this->travel(16)->minutes();
+        $this->post('/login', ['email' => $user->email, 'password' => 'rahasia123'])->assertRedirect();
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_login_berhasil_mereset_hitungan_gagal(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('rahasia123')]);
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'salah']);
+        }
+        $this->post('/login', ['email' => $user->email, 'password' => 'rahasia123']);
+        $this->post('/logout');
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'salah']);
+        }
+        $this->post('/login', ['email' => $user->email, 'password' => 'rahasia123']);
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_satu_ip_tidak_bisa_mencoba_banyak_akun_tanpa_batas(): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $this->post('/login', ['email' => "orang{$i}@student.telkomuniversity.ac.id", 'password' => 'salah']);
+        }
+
+        $this->post('/login', ['email' => 'orang99@student.telkomuniversity.ac.id', 'password' => 'salah'])->assertSessionHasErrors(['email' => 'Terlalu banyak percobaan masuk. Coba lagi dalam 1 menit.']);
+    }
+
+    public function test_pesan_kunci_login_menyebut_sisa_menit(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('rahasia123')]);
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['email' => $user->email, 'password' => 'salah']);
+        }
+
+        $this->travel(10)->minutes();
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'rahasia123'])
+            ->assertSessionHasErrors(['email' => 'Terlalu banyak percobaan. Coba lagi dalam 5 menit.']);
+    }
 }

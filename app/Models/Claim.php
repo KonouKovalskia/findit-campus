@@ -14,19 +14,31 @@ class Claim extends Model
         'returned' => 'Diserahkan',
     ];
 
+    public const AUTO_REJECT_NOTE = 'Barang ini sudah disetujui penemu untuk pengklaim lain.';
+
     protected $attributes = [
         'status' => 'pending',
     ];
 
     protected $fillable = [
-        'report_id', 'user_id', 'lost_report_id', 'secret_answer', 'proof', 'status',
-        'admin_note', 'reviewed_by', 'reviewed_at', 'returned_at',
+        'report_id', 'user_id', 'lost_report_id', 'secret_answer', 'proof', 'proof_photo', 'status',
+        'admin_note', 'auto_rejected', 'reviewed_by', 'reviewed_at', 'finder_confirmed_at', 'claimant_confirmed_at', 'returned_at',
     ];
+
+    public ?string $statusReason = null;
+
+    protected static function booted(): void
+    {
+        static::saved(fn (Claim $claim) => StatusLog::track($claim, 'claim'));
+    }
 
     protected function casts(): array
     {
         return [
             'reviewed_at' => 'datetime',
+            'auto_rejected' => 'boolean',
+            'finder_confirmed_at' => 'datetime',
+            'claimant_confirmed_at' => 'datetime',
             'returned_at' => 'datetime',
         ];
     }
@@ -57,9 +69,19 @@ class Claim extends Model
         return $this->hasMany(Message::class);
     }
 
+    public function getProofPhotoUrlAttribute(): ?string
+    {
+        return $this->proof_photo ? route('claims.proofPhoto', $this) : null;
+    }
+
     public function getStatusLabelAttribute(): string
     {
         return self::STATUSES[$this->status] ?? $this->status;
+    }
+
+    public function blocksReclaim(): bool
+    {
+        return $this->status === 'rejected' && ! $this->auto_rejected;
     }
 
     public function isActive(): bool
