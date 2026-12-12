@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Alert;
 use App\Models\Claim;
 use App\Services\ClaimFlow;
 use Illuminate\Http\Request;
@@ -51,36 +52,18 @@ class ClaimController extends Controller
         return view('admin.claims.show', compact('claim', 'history'));
     }
 
-    public function approve(Request $request, Claim $claim)
+    public function cancel(Request $request, Claim $claim)
     {
-        abort_unless($claim->status === 'pending', 403, 'Klaim ini sudah diputuskan.');
-        // Admin tidak boleh memutuskan klaim miliknya sendiri atau klaim atas barang yang ia temukan
-        abort_if(in_array(Auth::id(), [$claim->user_id, $claim->report->user_id]), 403, 'Klaim ini melibatkan akunmu, minta admin lain untuk memutuskan.');
-
-        $validated = $request->validate([
-            'admin_note' => 'nullable|string|max:255',
+        abort_unless(in_array($claim->status, ['pending', 'approved']), 403, 'Klaim ini sudah selesai.');
+        abort_if(in_array(Auth::id(), [$claim->user_id, $claim->report->user_id]), 403, 'Klaim ini melibatkan akunmu, minta admin lain untuk membatalkan.');
+        $validated = $request->validate(['note' => 'required|string|min:5|max:255'], [
+            'note.required' => 'Alasan pembatalan wajib diisi.',
         ]);
 
-        $this->flow->approve($claim, Auth::user(), $validated['admin_note'] ?? null);
+        $this->flow->cancel($claim, true);
+        $claim->update(['admin_note' => $validated['note'], 'reviewed_by' => Auth::id(), 'reviewed_at' => now()]);
+        Alert::send($claim->user_id, 'claim_update', 'Klaim kamu dibatalkan admin', $validated['note'], route('claims.show', $claim));
 
-        return redirect()->route('admin.claims.show', $claim)->with('success', 'Klaim disetujui. Chat serah terima sudah terbuka.');
-    }
-
-    public function reject(Request $request, Claim $claim)
-    {
-        abort_unless($claim->status === 'pending', 403, 'Klaim ini sudah diputuskan.');
-        // Admin tidak boleh memutuskan klaim miliknya sendiri atau klaim atas barang yang ia temukan
-        abort_if(in_array(Auth::id(), [$claim->user_id, $claim->report->user_id]), 403, 'Klaim ini melibatkan akunmu, minta admin lain untuk memutuskan.');
-
-        $validated = $request->validate([
-            'admin_note' => 'required|string|min:10|max:255',
-        ], [
-            'admin_note.required' => 'Alasan penolakan wajib diisi.',
-            'admin_note.min' => 'Alasan penolakan minimal 10 karakter.',
-        ]);
-
-        $this->flow->reject($claim, Auth::user(), $validated['admin_note']);
-
-        return redirect()->route('admin.claims.show', $claim)->with('success', 'Klaim ditolak dan pengklaim sudah diberi tahu.');
+        return redirect()->route('admin.claims.show', $claim)->with('success', 'Klaim dibatalkan dan pengklaim sudah diberi tahu.');
     }
 }

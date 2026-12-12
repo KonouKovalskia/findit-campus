@@ -4,7 +4,7 @@
 
 @section('admin_content')
 <h1 class="page-title">Laporan</h1>
-<p class="page-sub">Data dimuat dari JSON lewat jQuery DataTables. Sembunyikan laporan yang melanggar aturan.</p>
+<p class="page-sub">Sembunyikan laporan yang melanggar aturan, atau tutup laporan yang sudah tidak relevan.</p>
 
 <div class="section-card">
     <div class="d-flex gap-2 mb-3 flex-wrap">

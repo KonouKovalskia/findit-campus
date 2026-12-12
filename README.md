@@ -4,7 +4,7 @@ Web pencarian barang hilang berbasis peta untuk Telkom University. Tugas Besar P
 
 - **Peta Global:** setiap laporan tampil sebagai foto barang di atas peta kampus (Leaflet + OpenStreetMap), mirip peta lokasi foto di Instagram.
 - **Auto-match:** laporan hilang dan laporan temuan dicocokkan otomatis (kategori, jarak, waktu, kemiripan teks). Bila API key Gemini diisi, AI ikut menilai ulang dengan membaca foto, dan notifikasi ditahan sampai penilaian AI selesai.
-- **Klaim aman:** pengklaim menjawab ciri rahasia, admin memverifikasi, lalu serah terima diatur lewat chat.
+- **Klaim aman:** pengklaim menjawab ciri rahasia, penemu mencocokkan dan memutuskan, lalu serah terima diatur lewat chat. Admin memantau dan bisa membatalkan klaim bila ada sengketa.
 
 Dokumen lengkap ada di folder `docs/`: PRD, tech stack dan gaya kode, roadmap, desain FigCraft (`docs/design`), laporan Tubes (`docs/laporan`), dan manual book untuk pengguna dan admin (`docs/manual`).
 
@@ -28,12 +28,12 @@ Dokumen lengkap ada di folder `docs/`: PRD, tech stack dan gaya kode, roadmap, d
 
 | Peran | Email | Isi demo |
 |---|---|---|
-| Admin | admin@telkomuniversity.ac.id | 1 klaim menunggu verifikasi (dompet milik Bagas) |
+| Admin | admin@telkomuniversity.ac.id | Memantau klaim, membatalkan bila ada sengketa |
 | Pengguna | dimas@student.telkomuniversity.ac.id | Kunci motor hilang, sudah ada kandidat temuan yang cocok |
 | Pengguna | rani@student.telkomuniversity.ac.id | Penemu kunci motor, payung, flashdisk |
 | Pengguna | salsa@student.telkomuniversity.ac.id | Penemu headphone (klaim disetujui + chat) |
-| Pengguna | nadia@student.telkomuniversity.ac.id | Pemilik headphone (chat dengan Salsa) |
-| Pengguna | bagas@student.telkomuniversity.ac.id | Mengklaim dompet (menunggu) |
+| Pengguna | nadia@student.telkomuniversity.ac.id | Pemilik headphone (chat dengan Salsa), penemu dompet: 1 klaim dari Bagas menunggu keputusannya |
+| Pengguna | bagas@student.telkomuniversity.ac.id | Mengklaim dompet (menunggu keputusan Nadia) |
 
 ### Demo dengan HP (scan QR, tampilan mobile)
 

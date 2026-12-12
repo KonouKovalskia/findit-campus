@@ -23,6 +23,7 @@ class ReportTest extends TestCase
         parent::setUp();
         Storage::fake('public');
         $this->category = Category::create(['name' => 'Kunci', 'slug' => 'kunci', 'icon' => 'key']);
+        $this->withSession(['report_captcha' => 7]);
     }
 
     private function payload(array $override = []): array
@@ -37,6 +38,7 @@ class ReportTest extends TestCase
             'event_at' => now()->subHours(3)->format('Y-m-d H:i'),
             'lat' => -6.97295,
             'lng' => 107.62951,
+            'captcha' => 7,
         ], $override);
     }
 
@@ -187,5 +189,153 @@ class ReportTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->put("/reports/{$report->id}", $this->payload())
             ->assertForbidden();
+    }
+
+    public function test_details_kategori_tersimpan(): void
+    {
+        $elektronik = Category::create(['name' => 'Elektronik', 'slug' => 'elektronik', 'icon' => 'phone']);
+
+        $this->actingAs(User::factory()->create())->post('/reports', $this->payload([
+            'category_id' => $elektronik->id,
+            'details' => ['model' => 'Redmi Note 13'],
+        ]));
+
+        $this->assertSame(['model' => 'Redmi Note 13'], Report::first()->details);
+    }
+
+    public function test_details_key_asing_dibuang(): void
+    {
+        $elektronik = Category::create(['name' => 'Elektronik', 'slug' => 'elektronik', 'icon' => 'phone']);
+
+        $this->actingAs(User::factory()->create())->post('/reports', $this->payload([
+            'category_id' => $elektronik->id,
+            'details' => ['secret_detail' => 'x', 'model' => 'A'],
+        ]));
+
+        $this->assertSame(['model' => 'A'], Report::first()->details);
+    }
+
+    public function test_captcha_salah_ditolak(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->from('/reports/create')
+            ->post('/reports', $this->payload(['captcha' => 5]))
+            ->assertSessionHasErrors('captcha')
+            ->assertSessionHasInput('title', 'Kunci motor Honda');
+
+        $this->assertDatabaseCount('reports', 0);
+    }
+
+    public function test_captcha_benar_diterima(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/reports', $this->payload());
+
+        $this->assertDatabaseCount('reports', 1);
+    }
+
+    public function test_captcha_tanpa_soal_ditolak(): void
+    {
+        $this->flushSession();
+
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', $this->payload())
+            ->assertSessionHasErrors('captcha');
+    }
+
+    public function test_halaman_buat_laporan_menampilkan_soal(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/reports/create')->assertSee('(cek anti spam)');
+    }
+
+    private function foundShort(array $override = []): array
+    {
+        return $this->payload(array_merge([
+            'type' => 'found',
+            'title' => '',
+            'description' => '',
+            'color' => '',
+            'brand' => '',
+            'photo' => UploadedFile::fake()->image('kunci.jpg', 900, 600),
+            'secret_detail' => 'Ada kunci loker nomor 17',
+        ], $override));
+    }
+
+    public function test_laporan_temuan_tanpa_judul_dan_deskripsi_diterima(): void
+    {
+        $gedung = \App\Models\CampusLocation::create(['name' => 'Gedung Deli (Gedung P)', 'short_name' => 'Gedung P', 'lat' => -6.97295, 'lng' => 107.62951]);
+
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', $this->foundShort(['campus_location_id' => $gedung->id]))
+            ->assertSessionHasNoErrors();
+
+        $report = Report::first();
+        $this->assertSame('Kunci ditemukan di Gedung Deli (Gedung P)', $report->title);
+        $this->assertNull($report->description);
+    }
+
+    public function test_judul_otomatis_tanpa_gedung(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/reports', $this->foundShort());
+
+        $this->assertSame('Kunci ditemukan di kampus', Report::first()->title);
+    }
+
+    public function test_laporan_hilang_tetap_wajib_judul(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->from('/reports/create')
+            ->post('/reports', $this->payload(['title' => '', 'description' => '']))
+            ->assertSessionHasErrors(['title', 'description']);
+    }
+
+    public function test_deskripsi_temuan_yang_diisi_tetap_minimal_20(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->from('/reports/create')
+            ->post('/reports', $this->foundShort(['description' => 'pendek']))
+            ->assertSessionHasErrors('description');
+    }
+
+    public function test_tamu_melihat_sambutan(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('Kehilangan atau menemukan barang di kampus?')
+            ->assertSee('/reports/create?type=lost', false)
+            ->assertSee('/reports/create?type=found', false);
+    }
+
+    public function test_pengguna_login_tidak_melihat_sambutan(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/')->assertDontSee('Kehilangan atau menemukan barang di kampus?');
+    }
+
+    public function test_label_kemiripan(): void
+    {
+        $this->assertSame('Sangat mirip', (new ReportMatch(['score' => 80]))->strength_label);
+        $this->assertSame('Mirip', (new ReportMatch(['score' => 65]))->strength_label);
+        $this->assertSame('Mungkin', (new ReportMatch(['score' => 40]))->strength_label);
+    }
+
+    public function test_judul_otomatis_ikut_berubah_saat_diedit(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('/reports', $this->foundShort());
+        $report = Report::first();
+        $dompet = Category::create(['name' => 'Dompet', 'slug' => 'dompet', 'icon' => 'wallet2']);
+
+        $this->actingAs($user)->put("/reports/{$report->id}", $this->foundShort(['title' => $report->title, 'category_id' => $dompet->id, 'photo' => null]));
+
+        $this->assertSame('Dompet ditemukan di kampus', $report->fresh()->title);
+    }
+
+    public function test_judul_buatan_pengguna_tidak_ditimpa_saat_diedit(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('/reports', $this->foundShort(['title' => 'Kunci motor Beat']));
+        $report = Report::first();
+
+        $this->actingAs($user)->put("/reports/{$report->id}", $this->foundShort(['title' => 'Kunci motor Beat', 'photo' => null]));
+
+        $this->assertSame('Kunci motor Beat', $report->fresh()->title);
     }
 }

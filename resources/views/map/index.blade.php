@@ -15,6 +15,7 @@
     <aside class="map-panel">
         <div class="map-panel-head">
             <form id="map-filter" autocomplete="off">
+                @include('partials.guest-welcome')
                 <div class="search-box mb-2">
                     <i class="bi bi-search"></i>
                     <input type="search" name="q" class="form-control" placeholder="Cari barang, warna, merek…" aria-label="Cari barang">
@@ -72,6 +73,7 @@
 
         {{-- Filter melayang khusus HP --}}
         <div class="map-overlay-top">
+            @include('partials.guest-welcome')
             <div class="chips" id="mobile-chips">
                 <input type="radio" class="chip-input" name="m-type" id="m-all" value="" checked>
                 <label class="chip" for="m-all">Semua</label>

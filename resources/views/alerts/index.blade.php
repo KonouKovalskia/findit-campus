@@ -34,7 +34,7 @@
                         <div class="flex-grow-1 min-w-0">
                             <div class="d-flex justify-content-between gap-2">
                                 <a href="{{ route('reports.show', $found) }}" class="fw-bold">{{ $found->title }}</a>
-                                <span class="score-pill">{{ $match->score }} <small>{{ $match->source_label }}</small></span>
+                                <span class="score-pill" title="Skor {{ $match->score }} ({{ $match->source_label }})">{{ $match->strength_label }}</span>
                             </div>
                             <div class="score-bar {{ $match->score < 70 ? 'mid' : '' }}"><span style="width: {{ $match->score }}%"></span></div>
                             <div class="small-caption">{{ $found->event_at->diffForHumans() }} · {{ $found->place_name }} · {{ $match->distance_label }} dari lokasi hilang</div>

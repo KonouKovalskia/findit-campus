@@ -7,12 +7,26 @@ $(document).ready(function () {
         const type = $('input[name="type"]:checked').val() || 'lost';
         const found = type === 'found';
         $('.secret-section').toggle(found);
+        $('#item-details-summary').toggle(found);
+        $('.lost-required').toggleClass('required', !found);
+        if (!found) $('#item-details').attr('open', true);
         $('#photo-hint').text(found ? '(wajib untuk barang temuan)' : '(opsional, tapi sangat membantu)');
         const label = $('label[for="event_at"]');
         label.text(label.data(found ? 'label-found' : 'label-lost'));
     }
     $('input[name="type"]').on('change', applyType);
     applyType();
+
+    function applyCategory() {
+        const slug = $('#category_id option:selected').data('slug') || $('input[name="category_id"]:checked').data('slug') || '';
+        $('.category-fields').each(function () {
+            const show = $(this).data('slug') === slug;
+            $(this).toggleClass('d-none', !show).find('input').prop('disabled', !show);
+        });
+        $('#brand-field').toggle(['elektronik', 'tas', 'aksesoris', ''].includes(slug));
+    }
+    $(document).on('change', '#category_id, input[name="category_id"]', applyCategory);
+    applyCategory();
 
     // ---------- Hitung karakter deskripsi ----------
     $('#description').on('input', function () {

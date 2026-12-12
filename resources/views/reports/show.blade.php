@@ -42,9 +42,14 @@
                 @if ($report->color || $report->brand)
                     <div class="meta-item"><i class="bi bi-palette"></i><div><span class="label">Warna / merek</span>{{ collect([$report->color, $report->brand])->filter()->implode(' · ') }}</div></div>
                 @endif
+                @foreach (collect($report->details)->except($isOwner || Auth::user()?->isAdmin() ? [] : ['id_number']) as $key => $value)
+                    <div class="meta-item"><i class="bi bi-card-list"></i><div><span class="label">{{ config('findit.category_fields.'.$report->category->slug.'.'.$key, $key) }}</span>{{ $value }}</div></div>
+                @endforeach
             </div>
 
-            <p class="mb-3" style="white-space: pre-line">{{ $report->description }}</p>
+            @if ($report->description)
+                <p class="mb-3" style="white-space: pre-line">{{ $report->description }}</p>
+            @endif
 
             <div class="d-flex align-items-center gap-2 mb-3">
                 <span class="avatar avatar-sm">{{ $report->user->initials }}</span>
@@ -67,7 +72,7 @@
                     @if ($myClaim && $myClaim->isActive())
                         <a href="{{ route('claims.show', $myClaim) }}" class="btn btn-ink">Lihat klaim saya ({{ $myClaim->status_label }})</a>
                     @elseif ($hasApprovedClaim)
-                        <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>Barang ini sedang dalam proses serah terima dengan pengklaim yang sudah diverifikasi admin.</span></div>
+                        <div class="secret-note"><i class="bi bi-hourglass-split"></i><span>Barang ini sedang dalam proses serah terima dengan pengklaim yang sudah disetujui penemu.</span></div>
                     @elseif ($myClaim && $myClaim->status === 'rejected')
                         <div class="secret-note"><i class="bi bi-x-circle"></i><span>Klaim kamu untuk barang ini sudah ditolak. Hubungi admin bila ada kekeliruan.</span></div>
                     @else
@@ -82,7 +87,7 @@
             </div>
 
             @if ($report->isFound())
-                <div class="secret-note mt-3"><i class="bi bi-shield-lock"></i><span>Ciri rahasia barang ini hanya diketahui penemu dan admin, dan dipakai untuk memverifikasi klaim.</span></div>
+                <div class="secret-note mt-3"><i class="bi bi-shield-lock"></i><span>Ciri rahasia barang ini hanya diketahui penemu dan admin, dan dipakai untuk mencocokkan jawaban pengklaim.</span></div>
             @endif
 
             @if ($isOwner && $report->isOpen())
@@ -141,7 +146,7 @@
                 <div class="flex-grow-1 min-w-0">
                     <div class="d-flex justify-content-between gap-2">
                         <a href="{{ route('reports.show', $other) }}" class="fw-bold">{{ $other->title }}</a>
-                        <span class="score-pill">{{ $match->score }} <small>{{ $match->source_label }}</small></span>
+                        <span class="score-pill" title="Skor {{ $match->score }} ({{ $match->source_label }})">{{ $match->strength_label }}</span>
                     </div>
                     <div class="score-bar {{ $match->score < 70 ? 'mid' : '' }}"><span style="width: {{ $match->score }}%"></span></div>
                     <div class="small-caption mb-1">{{ $other->event_at->diffForHumans() }} · {{ $other->place_name }} · {{ $match->distance_label }} dari lokasimu</div>

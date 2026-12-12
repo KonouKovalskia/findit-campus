@@ -71,7 +71,9 @@
         <div class="poster-meta">
             <div><i class="bi bi-clock me-1"></i>{{ $report->event_at->translatedFormat('d F Y, H:i') }}</div>
             <div><i class="bi bi-geo-alt me-1"></i>{{ $report->place_name }}</div>
-            <p class="mt-2 mb-0">{{ \Illuminate\Support\Str::limit($report->description, 180) }}</p>
+            @if ($report->description)
+                <p class="mt-2 mb-0">{{ \Illuminate\Support\Str::limit($report->description, 180) }}</p>
+            @endif
         </div>
         <div class="poster-foot">
             <div id="qr-poster"></div>

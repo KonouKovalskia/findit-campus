@@ -139,7 +139,8 @@ class AiMatcherTest extends TestCase
         $this->found->delete();
         Storage::fake('public');
 
-        $this->actingAs(User::factory()->create())->post('/reports', [
+        $this->actingAs(User::factory()->create())->withSession(['report_captcha' => 7])->post('/reports', [
+            'captcha' => 7,
             'type' => 'found',
             'title' => 'Kunci motor Honda gantungan boneka',
             'category_id' => Category::where('slug', 'kunci')->value('id'),
@@ -159,5 +160,16 @@ class AiMatcherTest extends TestCase
 
         // Foto ikut dikirim sebagai gambar supaya AI bisa membandingkan ciri fisik
         Http::assertSent(fn (Request $request) => str_contains($request->body(), '"inlineData"'));
+    }
+
+    public function test_details_dikirim_ke_ai(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->geminiReply(80))]);
+        $this->lost->update(['details' => ['model' => 'Redmi Note 13']]);
+        app(MatchService::class)->refreshFor($this->found);
+
+        app(AiMatcher::class)->scoreLostReport($this->lost);
+
+        Http::assertSent(fn (Request $request) => str_contains($request->body(), 'Redmi Note 13'));
     }
 }

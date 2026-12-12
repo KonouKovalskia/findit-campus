@@ -63,13 +63,13 @@ class ClaimFlowTest extends TestCase
             ->assertSessionHasErrors('proof');
     }
 
-    public function test_admin_menyetujui_dan_klaim_lain_otomatis_ditolak(): void
+    public function test_penemu_menyetujui_dan_klaim_lain_otomatis_ditolak(): void
     {
         $other = User::factory()->create();
         $c1 = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
         $c2 = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $other->id]));
 
-        $this->actingAs($this->admin)->post("/admin/claims/{$c1->id}/approve")->assertRedirect();
+        $this->actingAs($this->finder)->post("/claims/{$c1->id}/approve")->assertRedirect();
 
         $this->assertSame('approved', $c1->fresh()->status);
         $this->assertSame('rejected', $c2->fresh()->status);
@@ -79,9 +79,9 @@ class ClaimFlowTest extends TestCase
     {
         $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
 
-        $this->actingAs($this->admin)->from("/admin/claims/{$claim->id}")
-            ->post("/admin/claims/{$claim->id}/reject", ['admin_note' => 'tidak'])
-            ->assertSessionHasErrors('admin_note');
+        $this->actingAs($this->finder)->from("/claims/{$claim->id}")
+            ->post("/claims/{$claim->id}/reject", ['note' => 'tdk'])
+            ->assertSessionHasErrors('note');
 
         $this->assertSame('pending', $claim->fresh()->status);
     }
@@ -147,13 +147,51 @@ class ClaimFlowTest extends TestCase
         $this->actingAs($this->owner)->postJson("/ajax/claims/{$claim->id}/messages", ['body' => 'Halo'])->assertForbidden();
     }
 
-    public function test_admin_tidak_bisa_memutuskan_klaim_miliknya_sendiri(): void
+    public function test_admin_tidak_lagi_menyetujui(): void
     {
-        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->admin->id]));
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
 
-        $this->actingAs($this->admin)->post("/admin/claims/{$claim->id}/approve")->assertForbidden();
+        $status = $this->actingAs($this->admin)->post("/admin/claims/{$claim->id}/approve")->status();
+
+        $this->assertContains($status, [404, 405]);
+        $this->assertSame('pending', $claim->fresh()->status);
+    }
+
+    public function test_bukan_penemu_tidak_bisa_memutuskan(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+
+        foreach ([$this->owner, User::factory()->create(), $this->admin] as $user) {
+            $this->actingAs($user)->post("/claims/{$claim->id}/approve")->assertForbidden();
+            $this->actingAs($user)->post("/claims/{$claim->id}/reject", ['note' => 'Ciri tidak sesuai'])->assertForbidden();
+        }
 
         $this->assertSame('pending', $claim->fresh()->status);
+    }
+
+    public function test_admin_bisa_membatalkan_klaim(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'status' => 'approved']));
+
+        $this->actingAs($this->admin)->post("/admin/claims/{$claim->id}/cancel", ['note' => 'Dilaporkan sebagai klaim palsu'])->assertRedirect();
+
+        $this->assertSame('cancelled', $claim->fresh()->status);
+    }
+
+    public function test_ciri_rahasia_hanya_untuk_penemu(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'secret_answer' => 'Gantungan boneka pink']));
+
+        $this->actingAs($this->owner)->get("/claims/{$claim->id}")->assertOk()->assertDontSee($this->found->secret_detail);
+        $this->actingAs($this->finder)->get("/claims/{$claim->id}")->assertOk()->assertSee($this->found->secret_detail);
+    }
+
+    public function test_klaim_baru_memberi_tahu_penemu_bukan_admin(): void
+    {
+        $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload());
+
+        $this->assertDatabaseHas('alerts', ['user_id' => $this->finder->id, 'type' => 'claim_new']);
+        $this->assertDatabaseMissing('alerts', ['user_id' => $this->admin->id]);
     }
 
     public function test_hanya_pemilik_laporan_hilang_yang_bisa_menyembunyikan_kandidat(): void
@@ -188,7 +226,7 @@ class ClaimFlowTest extends TestCase
 
         $this->actingAs($this->owner)->post("/reports/{$this->found->id}/claims", $this->claimPayload(['lost_report_id' => $lost->id]));
         $second = Claim::where('user_id', $this->owner->id)->where('status', 'pending')->first();
-        $this->actingAs($this->admin)->post("/admin/claims/{$second->id}/reject", ['admin_note' => 'Ciri yang disebutkan tidak sesuai.']);
+        $this->actingAs($this->finder)->post("/claims/{$second->id}/reject", ['note' => 'Ciri yang disebutkan tidak sesuai.']);
         $this->assertSame('dismissed', $match->fresh()->status);
     }
 
@@ -197,10 +235,9 @@ class ClaimFlowTest extends TestCase
         $c1 = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
         $c2 = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => User::factory()->create()->id]));
         $this->found->update(['status' => 'in_claim']);
-        // Simulasi dua tab admin: klaim kedua masih terlihat "pending" saat klaim pertama disetujui
         $c1->update(['status' => 'approved']);
 
-        $this->actingAs($this->admin)->post("/admin/claims/{$c2->id}/approve")->assertStatus(409);
+        $this->actingAs($this->finder)->post("/claims/{$c2->id}/approve")->assertStatus(409);
 
         $this->assertSame('pending', $c2->fresh()->status);
     }
@@ -220,5 +257,121 @@ class ClaimFlowTest extends TestCase
         $this->assertSame('returned', $claim->fresh()->status);
         $this->assertSame('resolved', $this->found->fresh()->status);
         $this->assertSame('resolved', $lost->fresh()->status);
+    }
+
+    public function test_tab_klaim_kosong(): void
+    {
+        $this->actingAs($this->owner)->get('/my/reports?tab=claims')->assertOk()->assertSee('Tidak ada barang yang sedang Anda klaim.');
+    }
+
+    public function test_route_klaim_lama_dialihkan(): void
+    {
+        $this->actingAs($this->owner)->get('/claims')->assertRedirect('/my/reports?tab=claims');
+    }
+
+    public function test_setelah_klaim_hanya_satu_pesan(): void
+    {
+        $response = $this->actingAs($this->owner)->followingRedirects()
+            ->post("/reports/{$this->found->id}/claims", $this->claimPayload());
+
+        $response->assertSee('Klaim terkirim. Menunggu penemu mencocokkan jawabanmu.')
+            ->assertDontSee('Admin akan mencocokkan')
+            ->assertDontSee('flash-success');
+    }
+
+    public function test_tab_temuan_menampilkan_klaim_menunggu(): void
+    {
+        Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+
+        $this->actingAs($this->finder)->get('/my/reports?tab=found')->assertSee('1 klaim menunggu keputusanmu');
+    }
+
+    public function test_tab_hilang_tidak_menampilkan_laporan_temuan(): void
+    {
+        $this->actingAs($this->finder)->get('/my/reports?tab=lost')->assertDontSee($this->found->title);
+    }
+
+    public function test_admin_laporan_tanpa_teks_teknis(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/reports')->assertOk()->assertDontSee('DataTables');
+    }
+
+    public function test_menu_admin_klaim_bukan_verifikasi(): void
+    {
+        $this->actingAs($this->admin)->get('/admin')->assertSee('Pantau Klaim')->assertDontSee('Verifikasi Klaim');
+    }
+
+    public function test_filter_klaim_aktif_default(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/claims')
+            ->assertSee('<option value="Menunggu|Disetujui" selected>Aktif</option>', false);
+    }
+
+    public function test_hapus_kategori_terpakai_dinonaktifkan(): void
+    {
+        Report::factory()->count(1)->create(['category_id' => $this->found->category_id]);
+
+        $this->actingAs($this->admin)->get('/admin/categories')
+            ->assertSee('Dipakai 2 laporan')
+            ->assertDontSee("confirm('Yakin hapus?')", false);
+    }
+
+    public function test_konfirmasi_hapus_kategori_menyebut_nama(): void
+    {
+        Category::create(['name' => 'Payung', 'slug' => 'payung', 'icon' => 'umbrella']);
+
+        $this->actingAs($this->admin)->get('/admin/categories')->assertSee('Hapus kategori Payung?');
+    }
+
+    public function test_setelah_penemu_memutuskan_hanya_satu_pesan(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+
+        $this->actingAs($this->finder)->followingRedirects()->post("/claims/{$claim->id}/approve")
+            ->assertSee('Klaim disetujui penemu.')
+            ->assertDontSee('Chat serah terima sudah terbuka.');
+    }
+
+    public function test_tolak_tidak_menimpa_klaim_yang_sudah_disetujui(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id]));
+        $stale = Claim::find($claim->id);
+        $claim->update(['status' => 'approved']);
+
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        try {
+            app(\App\Services\ClaimFlow::class)->reject($stale, $this->finder, 'Ciri tidak sesuai');
+        } finally {
+            $this->assertSame('approved', $claim->fresh()->status);
+        }
+    }
+
+    public function test_pembatalan_admin_menyembunyikan_kandidat(): void
+    {
+        $lost = Report::factory()->create(['user_id' => $this->owner->id, 'category_id' => $this->found->category_id]);
+        $match = ReportMatch::create(['lost_report_id' => $lost->id, 'found_report_id' => $this->found->id, 'rule_score' => 80, 'score' => 80, 'distance_m' => 50, 'status' => 'claimed']);
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->owner->id, 'lost_report_id' => $lost->id]));
+
+        $this->actingAs($this->admin)->post("/admin/claims/{$claim->id}/cancel", ['note' => 'Klaim palsu dilaporkan']);
+
+        $this->assertSame('dismissed', $match->fresh()->status);
+    }
+
+    public function test_nomor_identitas_tidak_tampil_publik(): void
+    {
+        $kartu = Category::create(['name' => 'Kartu & Dokumen', 'slug' => 'kartu-dokumen', 'icon' => 'person-vcard']);
+        $report = Report::factory()->found()->create(['user_id' => $this->finder->id, 'category_id' => $kartu->id, 'details' => ['owner_name' => 'Budi', 'id_number' => '0042']]);
+
+        $this->get("/reports/{$report->id}")->assertSee('Budi')->assertDontSee('0042');
+        $this->actingAs($this->finder)->get("/reports/{$report->id}")->assertSee('0042');
+    }
+
+    public function test_admin_tidak_bisa_membatalkan_klaim_yang_melibatkan_akunnya(): void
+    {
+        $claim = Claim::create($this->claimPayload(['report_id' => $this->found->id, 'user_id' => $this->admin->id]));
+
+        $this->actingAs($this->admin)->post("/admin/claims/{$claim->id}/cancel", ['note' => 'Batal sendiri saja'])->assertForbidden();
+
+        $this->assertSame('pending', $claim->fresh()->status);
     }
 }

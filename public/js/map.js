@@ -1,5 +1,9 @@
 // Peta Global: marker foto ala peta Instagram di atas OpenStreetMap kampus
 $(document).ready(function () {
+    $('[data-close-welcome]').on('click', function () {
+        $('.guest-welcome').remove();
+    });
+
     const cfg = window.FINDIT_MAP;
     const isMobile = () => window.innerWidth < 992;
 

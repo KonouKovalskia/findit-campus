@@ -31,11 +31,15 @@
                     <td>{{ $category->reports_count }}</td>
                     <td class="text-end">
                         <a href="{{ route('admin.categories.edit', $category->id) }}" class="btn btn-sm btn-outline-ink">Edit</a>
-                        <form method="POST" action="{{ route('admin.categories.destroy', $category->id) }}" style="display:inline" onsubmit="return confirm('Yakin hapus?')">
-                            @csrf
-                            @method('DELETE')
-                            <button class="btn btn-sm btn-outline-danger">Hapus</button>
-                        </form>
+                        @if ($category->reports_count > 0)
+                            <button class="btn btn-sm btn-outline-secondary" disabled title="Kategori yang dipakai laporan tidak bisa dihapus">Dipakai {{ $category->reports_count }} laporan</button>
+                        @else
+                            <form method="POST" action="{{ route('admin.categories.destroy', $category->id) }}" style="display:inline" data-confirm="Hapus kategori {{ $category->name }}?">
+                                @csrf
+                                @method('DELETE')
+                                <button class="btn btn-sm btn-outline-danger">Hapus</button>
+                            </form>
+                        @endif
                     </td>
                 </tr>
             @endforeach

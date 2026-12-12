@@ -57,7 +57,7 @@ class ReportController extends Controller
             'event_at' => now()->startOfMinute(),
         ]);
 
-        return view('reports.form', $this->formData($report, 'Buat Laporan', route('reports.store'), 'POST'));
+        return view('reports.form', $this->formData($report, 'Buat Laporan', route('reports.store'), 'POST') + ['captcha' => $this->newCaptcha()]);
     }
 
     public function store(Request $request)
@@ -67,6 +67,7 @@ class ReportController extends Controller
             return back()->withInput()->with('error', 'Batas 10 laporan per hari sudah tercapai. Coba lagi besok.');
         }
 
+        $this->checkCaptcha($request);
         $validated = $this->validateReport($request);
         $validated['user_id'] = Auth::id();
 
@@ -140,7 +141,7 @@ class ReportController extends Controller
         }
 
         $report->fill($validated);
-        $keyChanged = $report->isDirty(['title', 'description', 'category_id', 'lat', 'lng', 'event_at', 'color', 'brand', 'photo']);
+        $keyChanged = $report->isDirty(['title', 'description', 'category_id', 'lat', 'lng', 'event_at', 'color', 'brand', 'details', 'photo']);
         $typeChanged = $report->isDirty('type');
         $report->save();
 
@@ -202,7 +203,7 @@ class ReportController extends Controller
         return back()->with('success', 'Ikut senang barangmu sudah ketemu! Laporan ditandai Selesai.');
     }
 
-    public function mine()
+    public function mine(Request $request)
     {
         $reports = Report::with('category', 'campusLocation')
             ->withCount([
@@ -214,9 +215,14 @@ class ReportController extends Controller
             ->latest()
             ->get();
 
+        $claims = Claim::with('report')->where('user_id', Auth::id())->latest()->get();
+        $tab = in_array($request->query('tab'), ['lost', 'found', 'claims']) ? $request->query('tab') : 'lost';
+
         return view('reports.mine', [
-            'active' => $reports->filter->isOpen(),
-            'history' => $reports->reject->isOpen(),
+            'tab' => $tab,
+            'lost' => $reports->where('type', 'lost'),
+            'found' => $reports->where('type', 'found'),
+            'claims' => $claims,
         ]);
     }
 
@@ -227,12 +233,14 @@ class ReportController extends Controller
 
         $validated = $request->validate([
             'type' => 'required|in:lost,found',
-            'title' => 'required|string|min:5|max:80',
+            'title' => 'required_if:type,lost|nullable|string|min:5|max:80',
             'category_id' => 'required|exists:categories,id',
             'campus_location_id' => 'nullable|exists:campus_locations,id',
-            'description' => 'required|string|min:20|max:2000',
+            'description' => 'required_if:type,lost|nullable|string|min:20|max:2000',
             'color' => 'nullable|string|max:30',
             'brand' => 'nullable|string|max:40',
+            'details' => 'nullable|array',
+            'details.*' => 'nullable|string|max:60',
             'event_at' => 'required|date|before_or_equal:now|after_or_equal:'.now()->subDays(config('findit.reports.max_age_days'))->toDateString(),
             'location_note' => 'nullable|string|max:120',
             'lat' => 'required|numeric|between:-90,90',
@@ -258,9 +266,52 @@ class ReportController extends Controller
         if ($validated['type'] === 'lost') {
             $validated['secret_detail'] = null;
         }
+        if ($report && ($validated['title'] ?? null) === $this->autoTitle($report->category_id, $report->campus_location_id)) {
+            $validated['title'] = null;
+        }
+        if (blank($validated['title'] ?? null)) {
+            $validated['title'] = $this->autoTitle($validated['category_id'], $validated['campus_location_id'] ?? null);
+        }
+        $validated['details'] = $this->onlyKnownDetails($validated['details'] ?? [], Category::find($validated['category_id'])?->slug);
         unset($validated['photo']);
 
         return $validated;
+    }
+
+    private function autoTitle(?int $categoryId, ?int $locationId): string
+    {
+        $place = CampusLocation::find($locationId)?->name ?? 'kampus';
+
+        return Category::find($categoryId)?->name.' ditemukan di '.$place;
+    }
+
+    private function newCaptcha(): array
+    {
+        $a = random_int(1, 9);
+        $b = random_int(1, 9);
+        session(['report_captcha' => $a + $b]);
+
+        return [$a, $b];
+    }
+
+    private function checkCaptcha(Request $request): void
+    {
+        $expected = session('report_captcha');
+        if ($expected !== null && (string) $request->input('captcha') === (string) $expected) {
+            session()->forget('report_captcha');
+
+            return;
+        }
+
+        back()->withInput()->withErrors(['captcha' => 'Jawaban hitungan salah, coba lagi.'])->throwResponse();
+    }
+
+    private function onlyKnownDetails(array $details, ?string $slug): ?array
+    {
+        $known = array_keys(config('findit.category_fields.'.$slug, []));
+        $kept = array_filter(array_intersect_key($details, array_flip($known)), fn ($v) => filled($v));
+
+        return $kept ?: null;
     }
 
     // Foto yang lolos validasi tapi rusak saat diproses GD dikembalikan sebagai pesan validasi, bukan error 500

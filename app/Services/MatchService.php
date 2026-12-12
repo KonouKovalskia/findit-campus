@@ -176,7 +176,7 @@ class MatchService
      */
     public function tokens(Report $report): array
     {
-        $text = mb_strtolower(implode(' ', [$report->title, $report->description, $report->color, $report->brand]));
+        $text = mb_strtolower(implode(' ', [$report->title, $report->description, $report->color, $report->brand, ...array_values($report->details ?? [])]));
         $words = preg_split('/[^\p{L}\p{N}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY);
 
         $words = array_filter($words, fn ($w) => mb_strlen($w) >= 3 && ! in_array($w, self::STOPWORDS, true));

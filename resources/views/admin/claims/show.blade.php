@@ -41,33 +41,22 @@
             @endif
         </div>
 
-        @if ($claim->status === 'pending')
+        @if (in_array($claim->status, ['pending', 'approved']))
             <div class="section-card">
-                <div class="section-title"><i class="bi bi-check2-square"></i>Keputusan</div>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <form method="POST" action="{{ route('admin.claims.approve', $claim) }}" data-confirm="Setujui klaim ini? Klaim lain yang menunggu untuk barang ini akan otomatis ditolak.">
-                            @csrf
-                            <label for="approve-note" class="form-label">Catatan (opsional)</label>
-                            <input type="text" name="admin_note" id="approve-note" class="form-control mb-2" maxlength="255" placeholder="Contoh: jawaban sesuai">
-                            <button class="btn btn-found w-100"><i class="bi bi-check-lg me-1"></i>Setujui</button>
-                        </form>
-                    </div>
-                    <div class="col-md-6">
-                        <form method="POST" action="{{ route('admin.claims.reject', $claim) }}">
-                            @csrf
-                            <label for="reject-note" class="form-label required">Alasan penolakan</label>
-                            <input type="text" name="admin_note" id="reject-note" class="form-control mb-2 @error('admin_note') is-invalid @enderror" maxlength="255"
-                                   value="{{ old('admin_note') }}" placeholder="Minimal 10 karakter">
-                            @error('admin_note')
-                                <div class="invalid-feedback mb-2">{{ $message }}</div>
-                            @enderror
-                            <button class="btn btn-outline-danger w-100"><i class="bi bi-x-lg me-1"></i>Tolak</button>
-                        </form>
-                    </div>
-                </div>
+                <div class="section-title"><i class="bi bi-shield-exclamation"></i>Sengketa</div>
+                <p class="small-caption">Penemu yang memutuskan klaim. Batalkan hanya bila ada laporan penyalahgunaan.</p>
+                <form method="POST" action="{{ route('admin.claims.cancel', $claim) }}" data-confirm="Batalkan klaim ini? Pengklaim akan diberi tahu.">
+                    @csrf
+                    <label for="cancel-note" class="form-label required">Alasan pembatalan</label>
+                    <input type="text" name="note" id="cancel-note" class="form-control mb-2 @error('note') is-invalid @enderror" maxlength="255" value="{{ old('note') }}">
+                    @error('note')
+                        <div class="invalid-feedback mb-2">{{ $message }}</div>
+                    @enderror
+                    <button class="btn btn-outline-danger btn-sm"><i class="bi bi-slash-circle me-1"></i>Batalkan klaim</button>
+                </form>
             </div>
-        @else
+        @endif
+        @if ($claim->status !== 'pending')
             <div class="section-card">
                 <div class="section-title"><i class="bi bi-clipboard-check"></i>Keputusan</div>
                 <p class="mb-1">{{ $claim->status_label }} oleh {{ $claim->reviewer?->name ?? 'sistem' }} {{ $claim->reviewed_at?->diffForHumans() }}.</p>

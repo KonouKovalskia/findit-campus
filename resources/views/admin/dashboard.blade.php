@@ -11,7 +11,7 @@
         <div class="stat"><i class="bi bi-geo-alt"></i><div class="num mt-2">{{ $stats['active'] }}</div><div class="lbl">Laporan aktif</div></div>
     </div>
     <div class="col-6 col-xl-3">
-        <a href="{{ route('admin.claims.index') }}" class="stat d-block text-body {{ $stats['pending'] ? 'attention' : '' }}"><i class="bi bi-hourglass-split"></i><div class="num mt-2">{{ $stats['pending'] }}</div><div class="lbl">Klaim menunggu verifikasi</div></a>
+        <a href="{{ route('admin.claims.index') }}" class="stat d-block text-body"><i class="bi bi-hourglass-split"></i><div class="num mt-2">{{ $stats['pending'] }}</div><div class="lbl">Klaim aktif</div></a>
     </div>
     <div class="col-6 col-xl-3">
         <div class="stat"><i class="bi bi-bag-check"></i><div class="num mt-2">{{ $stats['resolved_month'] }}</div><div class="lbl">Barang kembali bulan ini</div></div>
@@ -25,7 +25,7 @@
     <div class="col-xl-7">
         <div class="section-card">
             <div class="section-title justify-content-between">
-                <span><i class="bi bi-patch-check me-2"></i>Klaim terlama yang menunggu</span>
+                <span><i class="bi bi-patch-check me-2"></i>Klaim aktif terlama</span>
                 <a href="{{ route('admin.claims.index') }}" class="small-caption">Semua klaim</a>
             </div>
             @forelse ($pendingClaims as $claim)
@@ -39,10 +39,10 @@
                         <div class="fw-bold text-truncate">{{ $claim->report->title }}</div>
                         <div class="small-caption">oleh {{ $claim->user->name }} · {{ $claim->created_at->diffForHumans() }}</div>
                     </div>
-                    <span class="btn btn-ink btn-sm">Tinjau</span>
+                    <span class="status-badge s-{{ $claim->status }}">{{ $claim->status_label }}</span>
                 </a>
             @empty
-                <div class="empty-state"><i class="bi bi-check2-all"></i>Tidak ada klaim yang menunggu.</div>
+                <div class="empty-state"><i class="bi bi-check2-all"></i>Tidak ada klaim aktif.</div>
             @endforelse
         </div>
     </div>

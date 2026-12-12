@@ -112,7 +112,7 @@ class DemoReportSeeder extends Seeder
         $flow = app(ClaimFlow::class);
         $admin = User::where('role', 'admin')->first();
 
-        // Klaim menunggu verifikasi: Bagas mengklaim dompet temuan Nadia
+        // Klaim menunggu keputusan penemu: Bagas mengklaim dompet temuan Nadia
         Claim::create([
             'report_id' => $created[4]->id,
             'user_id' => $u('bagas'),
